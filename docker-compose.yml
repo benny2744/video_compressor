@@ -1,0 +1,29 @@
+version: "3.9"
+
+services:
+  compressor:
+    image: video-compressor:latest
+    container_name: video-compressor
+    restart: unless-stopped
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=all
+      - BASE_PATH=/compressor
+      - PORT=3010
+      - SERVER_FOLDER_PATH=/mnt/storage/Yungu Photos and Media/Files
+      - USE_NVENC=true
+      - UPLOAD_DIR=/app/uploads
+      - OUTPUT_DIR=/app/outputs
+      - ALLOWED_ORIGINS=""
+    ports:
+      - "3021:3010"  # host:container
+    volumes:
+      - ./uploads:/app/uploads
+      - ./outputs:/app/outputs
+      - ./data:/app/data
+      - '/mnt/storage/Yungu Photos and Media/Files:/mnt/storage/Yungu Photos and Media/Files'
+    # If you prefer building locally instead of the prebuilt image, uncomment below and comment out 'image'
+    # build: .
+
+

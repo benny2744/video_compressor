@@ -1,0 +1,1514 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Video Compression</title>
+    <style>
+      :root { 
+        --bg: #0f172a;
+        --bg-secondary: #1e293b;
+        --bg-tertiary: #334155;
+        --card: #1e293b;
+        --card-hover: #273549;
+        --border: #334155;
+        --border-light: #475569;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --text-dim: #64748b;
+        --accent: #3b82f6;
+        --accent-hover: #2563eb;
+        --accent-light: #60a5fa;
+        --success: #10b981;
+        --success-light: #34d399;
+        --warning: #f59e0b;
+        --warning-light: #fbbf24;
+        --error: #ef4444;
+        --error-light: #f87171;
+        --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+        --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+        --radius: 12px;
+        --radius-sm: 8px;
+        --radius-lg: 16px;
+      }
+      
+      * { 
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      
+      html, body { 
+        height: 100%;
+        margin: 0;
+        padding: 0;
+      }
+      
+      body { 
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        background: var(--bg);
+        background-image: 
+          radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
+          radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.1) 0%, transparent 50%);
+        color: var(--text);
+        line-height: 1.6;
+        font-size: 14px;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      
+      /* Header */
+      header {
+        background: var(--card);
+        border-bottom: 1px solid var(--border);
+        padding: 1rem 0;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        backdrop-filter: blur(10px);
+        background: rgba(30, 41, 59, 0.95);
+      }
+      
+      .header-content {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 0 1.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+      
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--text);
+      }
+      
+      .logo-icon {
+        width: 32px;
+        height: 32px;
+        background: linear-gradient(135deg, var(--accent), var(--accent-light));
+        border-radius: var(--radius-sm);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.125rem;
+        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+      }
+      
+      .header-info {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--text-muted);
+        font-size: 0.875rem;
+      }
+      
+      /* Main Container */
+      .container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem 1.5rem;
+      }
+      
+      /* Grid Layout */
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+      
+      @media (min-width: 768px) {
+        .grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      
+      @media (min-width: 1200px) {
+        .grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      
+      /* Cards */
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 1.5rem;
+        box-shadow: var(--shadow-md);
+        transition: all 0.2s ease;
+      }
+      
+      .card:hover {
+        border-color: var(--border-light);
+        box-shadow: var(--shadow-lg);
+      }
+      
+      .card-header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid var(--border);
+      }
+      
+      .card-header h3 {
+        font-size: 1.125rem;
+        font-weight: 600;
+        color: var(--text);
+        margin: 0;
+      }
+      
+      .card-header-icon {
+        width: 24px;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--accent);
+        font-size: 1.125rem;
+      }
+      
+      /* Buttons */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        padding: 0.625rem 1.25rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        border: none;
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      
+      .btn-primary {
+        background: var(--accent);
+        color: white;
+        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+      }
+      
+      .btn-primary:hover {
+        background: var(--accent-hover);
+        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+        transform: translateY(-1px);
+      }
+      
+      .btn-secondary {
+        background: transparent;
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      
+      .btn-secondary:hover {
+        background: var(--card-hover);
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      
+      .btn-danger {
+        background: var(--error);
+        color: white;
+      }
+      
+      .btn-danger:hover {
+        background: #dc2626;
+        box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+      }
+      
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none !important;
+      }
+      
+      .btn-sm {
+        padding: 0.5rem 0.875rem;
+        font-size: 0.8125rem;
+      }
+      
+      /* Tabs */
+      .tabs {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 1.5rem;
+        background: var(--bg-secondary);
+        padding: 0.25rem;
+        border-radius: var(--radius-sm);
+      }
+      
+      .tab {
+        flex: 1;
+        padding: 0.75rem 1.25rem;
+        text-align: center;
+        background: var(--bg-secondary);
+        color: var(--text-muted);
+        border: 2px solid var(--border);
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-weight: 600;
+        font-size: 0.9375rem;
+      }
+      
+      .tab.active {
+        background: var(--accent);
+        color: white;
+        border-color: var(--accent);
+        box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+      }
+      
+      .tab:hover:not(.active) {
+        color: var(--text);
+        background: var(--card-hover);
+        border-color: var(--border-light);
+      }
+      
+      /* Form Elements */
+      input[type="file"],
+      select {
+        width: 100%;
+        padding: 0.75rem;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        color: var(--text);
+        font-size: 0.875rem;
+        transition: all 0.2s ease;
+      }
+      
+      input[type="file"]:focus,
+      select:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+      }
+      
+      input[type="file"] {
+        cursor: pointer;
+      }
+      
+      input[type="file"]::-webkit-file-upload-button {
+        background: var(--accent);
+        color: white;
+        border: none;
+        padding: 0.5rem 1rem;
+        border-radius: var(--radius-sm);
+        margin-right: 1rem;
+        cursor: pointer;
+        font-weight: 500;
+      }
+      
+      /* Preset Selection */
+      .presets {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-bottom: 1.5rem;
+      }
+      
+      .preset-option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.875rem;
+        background: var(--bg-secondary);
+        border: 2px solid var(--border);
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      
+      .preset-option:hover {
+        border-color: var(--border-light);
+        background: var(--card-hover);
+      }
+      
+      .preset-option input[type="radio"] {
+        margin-right: 0.75rem;
+        accent-color: var(--accent);
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+      }
+      
+      .preset-label {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex: 1;
+      }
+      
+      .preset-name {
+        font-weight: 500;
+        color: var(--text);
+      }
+      
+      .preset-bitrate {
+        color: var(--text-muted);
+        font-size: 0.8125rem;
+      }
+      
+      .preset-estimate {
+        color: var(--text-dim);
+        font-size: 0.8125rem;
+        text-align: right;
+      }
+      
+      .preset-option:has(input:checked) {
+        border-color: var(--accent);
+        background: rgba(59, 130, 246, 0.1);
+      }
+      
+      /* Queue Items */
+      .queue-list,
+      .history-list,
+      .outputs-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      
+      .queue-item {
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 1rem;
+        transition: all 0.2s ease;
+      }
+      
+      .queue-item:hover {
+        border-color: var(--border-light);
+        background: var(--card-hover);
+      }
+      
+      .queue-item-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        margin-bottom: 0.75rem;
+      }
+      
+      .queue-item-title {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex: 1;
+        min-width: 0;
+      }
+      
+      .queue-item-name {
+        font-weight: 500;
+        color: var(--text);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      
+      .queue-item-size {
+        color: var(--text-muted);
+        font-size: 0.8125rem;
+      }
+      
+      .status-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.25rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.025em;
+      }
+      
+      .status-badge.Queued {
+        background: rgba(59, 130, 246, 0.2);
+        color: var(--accent-light);
+      }
+      
+      .status-badge.Processing {
+        background: rgba(245, 158, 11, 0.2);
+        color: var(--warning-light);
+      }
+      
+      .status-badge.Completed {
+        background: rgba(16, 185, 129, 0.2);
+        color: var(--success-light);
+      }
+      
+      .status-badge.Failed {
+        background: rgba(239, 68, 68, 0.2);
+        color: var(--error-light);
+      }
+      
+      .queue-item-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        flex-wrap: wrap;
+      }
+      
+      .queue-item-actions .btn {
+        padding: 0.5rem 0.875rem;
+        font-size: 0.8125rem;
+      }
+      
+      /* Progress Bar */
+      .progress-container {
+        margin-top: 0.75rem;
+      }
+      
+      .progress-bar {
+        height: 8px;
+        background: var(--bg);
+        border-radius: 999px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+      
+      .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent), var(--accent-light));
+        border-radius: 999px;
+        transition: width 0.3s ease;
+        width: 0%;
+      }
+      
+      .progress-text {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 0.5rem;
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+      }
+      
+      /* Upload Status */
+      .upload-status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 1rem;
+        padding: 0.75rem;
+        background: var(--bg-secondary);
+        border-radius: var(--radius-sm);
+        font-size: 0.875rem;
+      }
+      
+      .upload-status-text {
+        color: var(--text-muted);
+      }
+      
+      .upload-status-speed {
+        color: var(--accent);
+        font-weight: 500;
+      }
+      
+      /* Empty States */
+      .empty-state {
+        text-align: center;
+        padding: 3rem 1rem;
+        color: var(--text-muted);
+      }
+      
+      .empty-state-icon {
+        font-size: 3rem;
+        margin-bottom: 1rem;
+        opacity: 0.5;
+      }
+      
+      .empty-state-text {
+        font-size: 0.875rem;
+        margin-bottom: 0.5rem;
+      }
+      
+      .empty-state-hint {
+        font-size: 0.8125rem;
+        color: var(--text-dim);
+      }
+      
+      /* Section Divider */
+      .section-divider {
+        margin: 1.5rem 0;
+        height: 1px;
+        background: var(--border);
+        border: none;
+      }
+      
+      /* Info Badge */
+      .info-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        font-size: 0.8125rem;
+        color: var(--text-muted);
+      }
+      
+      /* Footer */
+      footer {
+        text-align: center;
+        padding: 2rem 1.5rem;
+        color: var(--text-muted);
+        font-size: 0.8125rem;
+        border-top: 1px solid var(--border);
+        margin-top: 3rem;
+      }
+      
+      /* Instructions Section */
+      .instructions {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        box-shadow: var(--shadow-md);
+      }
+      
+      .instructions-header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+        font-size: 1.125rem;
+        font-weight: 600;
+        color: var(--text);
+      }
+      
+      .instructions-content {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1rem;
+      }
+      
+      @media (min-width: 768px) {
+        .instructions-content {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      
+      .instruction-step {
+        display: flex;
+        gap: 0.75rem;
+        padding: 0.75rem;
+        background: var(--bg-secondary);
+        border-radius: var(--radius-sm);
+        border-left: 3px solid var(--accent);
+      }
+      
+      .instruction-step-number {
+        flex-shrink: 0;
+        width: 28px;
+        height: 28px;
+        background: var(--accent);
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 0.875rem;
+      }
+      
+      .instruction-step-content {
+        flex: 1;
+        font-size: 0.875rem;
+        color: var(--text-muted);
+        line-height: 1.5;
+      }
+      
+      .instruction-step-content strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+      
+      .instruction-step-content code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        background: var(--bg-secondary);
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 0.8125rem;
+        color: var(--accent-light);
+      }
+      
+      .instruction-step-content a {
+        color: var(--accent);
+        text-decoration: underline;
+      }
+      
+      .instruction-step-content a:hover {
+        color: var(--accent-light);
+      }
+      
+      /* Utility Classes */
+      .mb-1 { margin-bottom: 0.75rem; }
+      .mb-2 { margin-bottom: 1rem; }
+      .mb-3 { margin-bottom: 1.5rem; }
+      .mt-1 { margin-top: 0.75rem; }
+      .mt-2 { margin-top: 1rem; }
+      .mt-3 { margin-top: 1.5rem; }
+      .hidden { display: none !important; }
+      
+      /* Responsive */
+      @media (max-width: 768px) {
+        .container {
+          padding: 1rem;
+        }
+        
+        .header-content {
+          padding: 0 1rem;
+          flex-wrap: wrap;
+        }
+        
+        .card {
+          padding: 1rem;
+        }
+        
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-content">
+        <div class="logo">
+          <div class="logo-icon">🎬</div>
+          <span>Video Compression</span>
+        </div>
+        <div class="header-info" id="server-folder-info">
+          <span>📂</span>
+          <span id="server-folder-path-text">Loading...</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- Instructions Section -->
+      <div class="instructions">
+        <div class="instructions-header">
+          <span>📖</span>
+          <span>How to Use</span>
+        </div>
+        <div class="instructions-content">
+          <div class="instruction-step">
+            <div class="instruction-step-number">1</div>
+            <div class="instruction-step-content">
+              <strong>Choose Source:</strong><br/>
+              <strong>Upload Files:</strong> Select video files (max 2GB per file), click "Upload Files" button, wait for upload to complete, then proceed to step 2.<br/>
+              <strong>Server Folder:</strong> First upload files via <a href="http://hsapp.yungu.org/nextcloud" target="_blank" style="color: var(--accent); text-decoration: underline;">hsapp.yungu.org/nextcloud</a> to the <code style="background: var(--bg); padding: 2px 6px; border-radius: 4px;">Main/Files</code> directory. Then refresh the folder here and select a file.
+            </div>
+          </div>
+          <div class="instruction-step">
+            <div class="instruction-step-number">2</div>
+            <div class="instruction-step-content">
+              <strong>Select Quality:</strong> Choose Low (8 Mbps), Medium (12 Mbps), or High (20 Mbps) quality preset. Estimated output size reduction is shown next to each option.
+            </div>
+          </div>
+          <div class="instruction-step">
+            <div class="instruction-step-number">3</div>
+            <div class="instruction-step-content">
+              <strong>Add to Queue:</strong> Click "Add to Queue" to start compression. Tasks process one at a time in order. You can reorder or remove queued tasks.<br/>
+              <strong>💡 Tip:</strong> Processing continues on the server even if you close this page. Feel free to leave and come back later to check for completed files!
+            </div>
+          </div>
+          <div class="instruction-step">
+            <div class="instruction-step-number">4</div>
+            <div class="instruction-step-content">
+              <strong>Download:</strong> Once completed, download from the "Completed" section or browse "Output Files" folder for all compressed videos. Completed files remain available even after you leave the page.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Source & Upload Card (below instructions) -->
+      <div class="card" style="margin-bottom: 2rem;">
+        <div class="card-header">
+          <div class="card-header-icon">📤</div>
+          <h3>Source & Upload</h3>
+        </div>
+        
+        <div class="tabs">
+          <button class="tab active" id="tab-upload">Upload Files</button>
+          <button class="tab" id="tab-server">Server Folder</button>
+        </div>
+
+        <!-- Upload Pane -->
+        <div id="upload-pane">
+          <div class="mb-2">
+            <input id="file-input" type="file" multiple accept="video/*" />
+          </div>
+          <div class="mb-2">
+            <button class="btn btn-primary" id="btn-upload" style="width: 100%;">
+              <span>⬆</span>
+              <span>Upload Files</span>
+            </button>
+          </div>
+          <div class="progress-container">
+            <div class="progress-bar">
+              <div class="progress-fill" id="upload-progress"></div>
+            </div>
+            <div class="upload-status">
+              <span class="upload-status-text" id="upload-status">Ready to upload (max 2GB per file)</span>
+              <span class="upload-status-speed" id="upload-speed"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Server Folder Pane -->
+        <div id="server-pane" class="hidden">
+          <div class="mb-2">
+            <div class="info-badge">
+              <span>📂</span>
+              <span id="server-folder-path-display">Loading...</span>
+            </div>
+          </div>
+          <div class="mb-2">
+            <button class="btn btn-secondary" id="btn-refresh-folder" style="width: 100%;">
+              <span>🔄</span>
+              <span>Refresh Folder</span>
+            </button>
+          </div>
+          <div class="mb-2">
+            <select id="server-files">
+              <option value="">Select a video file...</option>
+            </select>
+          </div>
+          <div id="server-folder-empty" class="empty-state hidden">
+            <div class="empty-state-icon">📁</div>
+            <div class="empty-state-text">No video files found</div>
+            <div class="empty-state-hint">Upload files via Nextcloud to Main/Files directory first</div>
+          </div>
+        </div>
+        
+        <!-- Quality Selection (moved here) -->
+        <hr class="section-divider" style="margin: 1.5rem 0;" />
+        
+        <div class="card-header" style="margin-bottom: 1rem; padding-bottom: 0.75rem;">
+          <div class="card-header-icon">⚙️</div>
+          <h3>Quality Preset</h3>
+        </div>
+        
+        <div class="presets">
+          <label class="preset-option">
+            <input type="radio" name="preset" value="low" />
+            <div class="preset-label">
+              <div>
+                <div class="preset-name">Low Quality</div>
+                <div class="preset-bitrate">8 Mbps</div>
+              </div>
+            </div>
+            <div class="preset-estimate" id="estimate-low"></div>
+          </label>
+          <label class="preset-option">
+            <input type="radio" name="preset" value="medium" checked />
+            <div class="preset-label">
+              <div>
+                <div class="preset-name">Medium Quality</div>
+                <div class="preset-bitrate">12 Mbps</div>
+              </div>
+            </div>
+            <div class="preset-estimate" id="estimate-medium"></div>
+          </label>
+          <label class="preset-option">
+            <input type="radio" name="preset" value="high" />
+            <div class="preset-label">
+              <div>
+                <div class="preset-name">High Quality</div>
+                <div class="preset-bitrate">20 Mbps</div>
+              </div>
+            </div>
+            <div class="preset-estimate" id="estimate-high"></div>
+          </label>
+        </div>
+
+        <button class="btn btn-primary" id="btn-add-queue" style="width: 100%; margin-top: 1rem;">
+          <span>➕</span>
+          <span>Add to Queue</span>
+        </button>
+      </div>
+
+      <div class="grid">
+        <!-- Queue Card -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-header-icon">📋</div>
+            <h3>Queue</h3>
+          </div>
+          <div id="queue" class="queue-list"></div>
+          <div id="queue-empty" class="empty-state">
+            <div class="empty-state-icon">📭</div>
+            <div class="empty-state-text">Queue is empty</div>
+            <div class="empty-state-hint">Add files to start compression</div>
+          </div>
+
+          <hr class="section-divider" />
+
+          <div class="card-header">
+            <div class="card-header-icon">✅</div>
+            <h3>Completed</h3>
+          </div>
+          <div id="history" class="history-list"></div>
+          <div id="history-empty" class="empty-state">
+            <div class="empty-state-icon">🎉</div>
+            <div class="empty-state-text">No completed tasks</div>
+            <div class="empty-state-hint">Completed compressions will appear here</div>
+          </div>
+        </div>
+
+        <!-- Outputs Browser Card -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-header-icon">📦</div>
+            <h3>Output Files</h3>
+          </div>
+          <div class="mb-2">
+            <button class="btn btn-secondary" id="btn-refresh-outputs" style="width: 100%;">
+              <span>🔄</span>
+              <span>Refresh</span>
+            </button>
+          </div>
+          <div id="outputs" class="outputs-list"></div>
+          <div id="outputs-empty" class="empty-state">
+            <div class="empty-state-icon">📂</div>
+            <div class="empty-state-text">No output files</div>
+            <div class="empty-state-hint">Compressed files will appear here</div>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        💡 Tip: Use Server Folder for large files to avoid browser upload limits
+      </footer>
+    </div>
+
+    <script>
+      const pathParts = window.location.pathname.split('/').filter(Boolean);
+      const basePath = '/' + (pathParts.length ? pathParts[0] : '');
+      window.__BASE_PATH__ = basePath;
+    </script>
+    <script src="socket.io/socket.io.js"></script>
+    <script>
+      const ioClient = io({ path: `${window.__BASE_PATH__}/socket.io` });
+
+      async function loadServerFolderInfo() {
+        try {
+          const res = await fetch(`${window.__BASE_PATH__}/api/server-folder-info`);
+          const info = await res.json();
+          const pathText = info.exists ? `✓ Main/Files (Nextcloud Drive)` : `✗ Main/Files (Nextcloud Drive) - not found`;
+          document.getElementById('server-folder-path-text').textContent = pathText;
+          document.getElementById('server-folder-path-display').textContent = 'Main/Files (Nextcloud Drive)';
+        } catch(e) {
+          console.error('Failed to load server folder info:', e);
+        }
+      }
+
+      let currentSource = 'upload';
+      let lastUploaded = [];
+
+      // Tab switching
+      document.getElementById('tab-upload').onclick = () => {
+        currentSource = 'upload';
+        document.getElementById('tab-upload').classList.add('active');
+        document.getElementById('tab-server').classList.remove('active');
+        document.getElementById('upload-pane').classList.remove('hidden');
+        document.getElementById('server-pane').classList.add('hidden');
+      };
+      
+      document.getElementById('tab-server').onclick = () => {
+        currentSource = 'server_folder';
+        document.getElementById('tab-server').classList.add('active');
+        document.getElementById('tab-upload').classList.remove('active');
+        document.getElementById('server-pane').classList.remove('hidden');
+        document.getElementById('upload-pane').classList.add('hidden');
+        refreshServerFolder();
+      };
+
+      async function refreshServerFolder() {
+        const sel = document.getElementById('server-files');
+        const emptyState = document.getElementById('server-folder-empty');
+        const refreshBtn = document.getElementById('btn-refresh-folder');
+        
+        // Show loading state
+        refreshBtn.disabled = true;
+        refreshBtn.innerHTML = '<span>⏳</span><span>Loading...</span>';
+        sel.innerHTML = '<option value="">Loading files...</option>';
+        emptyState.classList.add('hidden');
+        
+        try {
+          const res = await fetch(`${window.__BASE_PATH__}/api/server-folder`);
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+          }
+          const files = await res.json();
+          sel.innerHTML = '<option value="">Select a video file...</option>';
+          
+          if (files && files.length > 0) {
+            // Sort files by name for better UX
+            files.sort((a, b) => a.name.localeCompare(b.name));
+            
+            for (const f of files) {
+              const opt = document.createElement('option');
+              opt.value = f.path;
+              const sizeMB = (f.size / (1024 * 1024)).toFixed(1);
+              opt.textContent = `${f.name} (${sizeMB} MB)`;
+              opt.title = f.path; // Show full path on hover
+              sel.appendChild(opt);
+            }
+            emptyState.classList.add('hidden');
+            console.log(`Loaded ${files.length} video file(s) from server folder`);
+          } else {
+            sel.innerHTML = '<option value="">No video files found</option>';
+            emptyState.classList.remove('hidden');
+            console.warn('No video files found in server folder');
+          }
+        } catch(e) {
+          console.error('Failed to refresh server folder:', e);
+          sel.innerHTML = '<option value="">Error loading files</option>';
+          emptyState.classList.remove('hidden');
+          const iconEl = emptyState.querySelector('.empty-state-icon');
+          const textEl = emptyState.querySelector('.empty-state-text');
+          const hintEl = emptyState.querySelector('.empty-state-hint');
+          if (iconEl) iconEl.textContent = '⚠️';
+          if (textEl) textEl.textContent = 'Failed to load server folder';
+          if (hintEl) hintEl.textContent = e.message || 'Unknown error';
+        } finally {
+          refreshBtn.disabled = false;
+          refreshBtn.innerHTML = '<span>🔄</span><span>Refresh Folder</span>';
+        }
+      }
+
+      async function updateEstimates(fileSize) {
+        if (!fileSize) {
+          document.getElementById('estimate-low').textContent = '';
+          document.getElementById('estimate-medium').textContent = '';
+          document.getElementById('estimate-high').textContent = '';
+          return;
+        }
+        for (const preset of ['low', 'medium', 'high']) {
+          try {
+            const res = await fetch(`${window.__BASE_PATH__}/api/estimate-size?originalSize=${fileSize}&preset=${preset}`);
+            const data = await res.json();
+            const mb = (data.estimated / 1e6).toFixed(1);
+            const timeSeconds = data.estimatedTimeSeconds || 0;
+            let timeText = '';
+            if (timeSeconds < 60) {
+              timeText = `~${timeSeconds}s`;
+            } else {
+              const minutes = Math.floor(timeSeconds / 60);
+              const seconds = timeSeconds % 60;
+              timeText = seconds > 0 ? `~${minutes}m ${seconds}s` : `~${minutes}m`;
+            }
+            document.getElementById(`estimate-${preset}`).textContent = `~${mb} MB (-${data.reduction}%) • ${timeText}`;
+          } catch(e) {
+            console.error(`Failed to estimate for ${preset}:`, e);
+          }
+        }
+      }
+
+      document.getElementById('file-input').addEventListener('change', async (e) => {
+        const files = e.target.files;
+        if (files && files.length > 0) {
+          const totalSize = Array.from(files).reduce((sum, f) => sum + f.size, 0);
+          await updateEstimates(totalSize);
+        } else {
+          await updateEstimates(null);
+        }
+      });
+
+      document.getElementById('server-files').addEventListener('change', async (e) => {
+        const selected = e.target.value;
+        if (!selected) {
+          await updateEstimates(null);
+          return;
+        }
+        try {
+          const res = await fetch(`${window.__BASE_PATH__}/api/server-folder`);
+          const files = await res.json();
+          const file = files.find(f => f.path === selected);
+          if (file) {
+            await updateEstimates(file.size);
+          }
+        } catch(e) {
+          console.error('Failed to get file info:', e);
+        }
+      });
+      
+      document.getElementById('btn-refresh-folder').onclick = refreshServerFolder;
+
+      // Upload handler
+      document.getElementById('btn-upload').onclick = async () => {
+        const files = document.getElementById('file-input').files;
+        if (!files.length) {
+          alert('Please select files first');
+          return;
+        }
+        
+        const fd = new FormData();
+        for (const f of files) fd.append('files', f);
+
+        const progressBar = document.getElementById('upload-progress');
+        const statusEl = document.getElementById('upload-status');
+        const speedEl = document.getElementById('upload-speed');
+        
+        progressBar.style.width = '0%';
+        statusEl.textContent = 'Starting upload...';
+        speedEl.textContent = '';
+
+        await new Promise((resolve) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('POST', `${window.__BASE_PATH__}/api/upload`);
+          const start = performance.now();
+          
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) {
+              const percent = Math.round((e.loaded / e.total) * 100);
+              progressBar.style.width = percent + '%';
+              const elapsed = (performance.now() - start) / 1000;
+              if (elapsed > 0) {
+                const speedBytesPerSec = e.loaded / elapsed;
+                const speedMBps = (speedBytesPerSec / (1024 * 1024)).toFixed(2);
+                const mbLoaded = (e.loaded / (1024 * 1024)).toFixed(1);
+                const mbTotal = (e.total / (1024 * 1024)).toFixed(1);
+                statusEl.textContent = `Uploading: ${mbLoaded} MB / ${mbTotal} MB`;
+                speedEl.textContent = `${speedMBps} MB/s`;
+              }
+            }
+          };
+          
+          xhr.onload = async () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                const data = JSON.parse(xhr.responseText || '{}');
+                lastUploaded = data.files || [];
+                statusEl.textContent = `✅ Uploaded ${lastUploaded.length} file(s) successfully`;
+                speedEl.textContent = '';
+                progressBar.style.width = '100%';
+              } catch {
+                alert('Upload finished but response was invalid.');
+              }
+            } else {
+              const text = xhr.responseText || '';
+              alert(`Upload failed (${xhr.status}). If behind Nginx, increase client_max_body_size.\n${text.slice(0,300)}`);
+              progressBar.style.width = '0%';
+              statusEl.textContent = 'Upload failed';
+              speedEl.textContent = '';
+            }
+            resolve();
+          };
+          
+          xhr.onerror = () => {
+            alert('Network error during upload');
+            progressBar.style.width = '0%';
+            statusEl.textContent = 'Network error';
+            speedEl.textContent = '';
+            resolve();
+          };
+          
+          xhr.send(fd);
+        });
+      };
+
+      // Add to queue
+      document.getElementById('btn-add-queue').onclick = async () => {
+        const preset = (document.querySelector('input[name="preset"]:checked')||{}).value;
+        if (!preset) {
+          alert('Please choose a quality preset');
+          return;
+        }
+        
+        if (currentSource === 'upload') {
+          if (!lastUploaded.length) {
+            alert('Please upload files first');
+            return;
+          }
+          for (const f of lastUploaded) {
+            await fetch(`${window.__BASE_PATH__}/api/queue`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ sourceType: 'upload', filePath: f.storedPath, preset })
+            });
+          }
+          lastUploaded = [];
+          document.getElementById('file-input').value = '';
+        } else {
+          const filePath = document.getElementById('server-files').value;
+          if (!filePath) {
+            alert('Please select a server file');
+            return;
+          }
+          await fetch(`${window.__BASE_PATH__}/api/queue`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sourceType: 'server_folder', filePath, preset })
+          });
+          document.getElementById('server-files').value = '';
+        }
+        loadQueue();
+      };
+
+      async function loadQueue() {
+        try {
+          const [resQ, resH] = await Promise.all([
+            fetch(`${window.__BASE_PATH__}/api/queue`),
+            fetch(`${window.__BASE_PATH__}/api/history`)
+          ]);
+          const [queueData, historyData] = await Promise.all([resQ.json(), resH.json()]);
+          renderQueue(queueData);
+          renderHistory(historyData);
+        } catch(e) {
+          console.error('Failed to load queue:', e);
+        }
+      }
+
+      function renderQueue(items) {
+        const container = document.getElementById('queue');
+        const emptyState = document.getElementById('queue-empty');
+        container.innerHTML = '';
+        
+        if (!items || items.length === 0) {
+          emptyState.classList.remove('hidden');
+          return;
+        }
+        
+        emptyState.classList.add('hidden');
+        
+        items.forEach((t, idx) => {
+          const div = document.createElement('div');
+          div.className = 'queue-item';
+          
+          const header = document.createElement('div');
+          header.className = 'queue-item-header';
+          
+          const titleDiv = document.createElement('div');
+          titleDiv.className = 'queue-item-title';
+          
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'queue-item-name';
+          nameSpan.textContent = t.originalFilename || 'Unknown';
+          
+          const statusBadge = document.createElement('span');
+          statusBadge.className = `status-badge ${t.status}`;
+          statusBadge.textContent = t.status;
+          
+          titleDiv.appendChild(nameSpan);
+          titleDiv.appendChild(statusBadge);
+          
+          if (t.progress) {
+            const progressSpan = document.createElement('span');
+            progressSpan.className = 'queue-item-size';
+            progressSpan.textContent = `${t.progress}%`;
+            titleDiv.appendChild(progressSpan);
+          }
+          
+          header.appendChild(titleDiv);
+          
+          const actions = document.createElement('div');
+          actions.className = 'queue-item-actions';
+          
+          if (t.status === 'Queued') {
+            const btnUp = document.createElement('button');
+            btnUp.textContent = '↑';
+            btnUp.className = 'btn btn-secondary btn-sm';
+            btnUp.title = 'Move up';
+            btnUp.onclick = async () => {
+              if (idx <= 0) return;
+              await fetch(`${window.__BASE_PATH__}/api/queue/reorder`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fromIndex: idx, toIndex: idx-1 })
+              });
+              loadQueue();
+            };
+            
+            const btnDown = document.createElement('button');
+            btnDown.textContent = '↓';
+            btnDown.className = 'btn btn-secondary btn-sm';
+            btnDown.title = 'Move down';
+            btnDown.onclick = async () => {
+              if (idx >= items.length-1) return;
+              await fetch(`${window.__BASE_PATH__}/api/queue/reorder`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fromIndex: idx, toIndex: idx+1 })
+              });
+              loadQueue();
+            };
+            
+            const btnDel = document.createElement('button');
+            btnDel.textContent = '✕';
+            btnDel.className = 'btn btn-danger btn-sm';
+            btnDel.title = 'Remove';
+            btnDel.onclick = async () => {
+              await fetch(`${window.__BASE_PATH__}/api/queue/${t.id}`, { method: 'DELETE' });
+              loadQueue();
+            };
+            
+            actions.appendChild(btnUp);
+            actions.appendChild(btnDown);
+            actions.appendChild(btnDel);
+          }
+          
+          div.appendChild(header);
+          div.appendChild(actions);
+          
+          if (t.status === 'Processing') {
+            const progressContainer = document.createElement('div');
+            progressContainer.className = 'progress-container';
+            
+            const progressBar = document.createElement('div');
+            progressBar.className = 'progress-bar';
+            
+            const progressFill = document.createElement('div');
+            progressFill.className = 'progress-fill';
+            progressFill.style.width = (t.progress || 0) + '%';
+            
+            progressBar.appendChild(progressFill);
+            progressContainer.appendChild(progressBar);
+            
+            const progressText = document.createElement('div');
+            progressText.className = 'progress-text';
+            progressText.innerHTML = `<span>Processing...</span><span>${t.progress || 0}%</span>`;
+            progressContainer.appendChild(progressText);
+            
+            div.appendChild(progressContainer);
+          }
+          
+          container.appendChild(div);
+        });
+      }
+
+      function renderHistory(items) {
+        const container = document.getElementById('history');
+        const emptyState = document.getElementById('history-empty');
+        container.innerHTML = '';
+        
+        if (!items || items.length === 0) {
+          emptyState.classList.remove('hidden');
+          return;
+        }
+        
+        emptyState.classList.add('hidden');
+        
+        items.forEach((t) => {
+          const div = document.createElement('div');
+          div.className = 'queue-item';
+          
+          const header = document.createElement('div');
+          header.className = 'queue-item-header';
+          
+          const titleDiv = document.createElement('div');
+          titleDiv.className = 'queue-item-title';
+          
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'queue-item-name';
+          nameSpan.textContent = t.originalFilename || 'Unknown';
+          
+          const statusBadge = document.createElement('span');
+          statusBadge.className = `status-badge ${t.status}`;
+          statusBadge.textContent = t.status;
+          
+          titleDiv.appendChild(nameSpan);
+          titleDiv.appendChild(statusBadge);
+          
+          if (t.compressedSize) {
+            const sizeSpan = document.createElement('span');
+            sizeSpan.className = 'queue-item-size';
+            sizeSpan.textContent = `• ${(t.compressedSize/1e6).toFixed(1)} MB`;
+            titleDiv.appendChild(sizeSpan);
+          }
+          
+          // Add date/time for completed tasks
+          if (t.completedAt) {
+            const dateTimeSpan = document.createElement('span');
+            dateTimeSpan.className = 'queue-item-size';
+            const completedDate = new Date(t.completedAt);
+            const dateStr = completedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            const timeStr = completedDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+            dateTimeSpan.textContent = `• ${dateStr} ${timeStr}`;
+            titleDiv.appendChild(dateTimeSpan);
+          }
+          
+          header.appendChild(titleDiv);
+          
+          const actions = document.createElement('div');
+          actions.className = 'queue-item-actions';
+          
+          if (t.status === 'Completed') {
+            const btnDownload = document.createElement('a');
+            btnDownload.textContent = '⬇ Download';
+            btnDownload.className = 'btn btn-primary btn-sm';
+            btnDownload.href = `${window.__BASE_PATH__}/api/tasks/${t.id}/download`;
+            btnDownload.download = true;
+            actions.appendChild(btnDownload);
+          }
+          
+          const btnClear = document.createElement('button');
+          btnClear.textContent = '🗑 Clear';
+          btnClear.className = 'btn btn-danger btn-sm';
+          btnClear.onclick = async () => {
+            await fetch(`${window.__BASE_PATH__}/api/history/${t.id}`, { method: 'DELETE' });
+            loadQueue();
+          };
+          actions.appendChild(btnClear);
+          
+          div.appendChild(header);
+          div.appendChild(actions);
+          container.appendChild(div);
+        });
+      }
+
+      ioClient.on('queue:updated', () => loadQueue());
+      ioClient.on('task:status', () => loadQueue());
+      ioClient.on('task:progress', () => loadQueue());
+
+      // Helper functions for hidden output files
+      function getHiddenOutputFiles() {
+        try {
+          const hidden = localStorage.getItem('hiddenOutputFiles');
+          return hidden ? JSON.parse(hidden) : [];
+        } catch {
+          return [];
+        }
+      }
+      
+      function setHiddenOutputFiles(hidden) {
+        try {
+          localStorage.setItem('hiddenOutputFiles', JSON.stringify(hidden));
+        } catch(e) {
+          console.error('Failed to save hidden files:', e);
+        }
+      }
+      
+      function hideOutputFile(filename) {
+        const hidden = getHiddenOutputFiles();
+        if (!hidden.includes(filename)) {
+          hidden.push(filename);
+          setHiddenOutputFiles(hidden);
+        }
+      }
+
+      async function refreshOutputs() {
+        try {
+          const res = await fetch(`${window.__BASE_PATH__}/api/outputs`);
+          const files = await res.json();
+          const container = document.getElementById('outputs');
+          const emptyState = document.getElementById('outputs-empty');
+          container.innerHTML = '';
+          
+          if (!files || files.length === 0) {
+            emptyState.classList.remove('hidden');
+            return;
+          }
+          
+          // Filter out hidden files
+          const hiddenFiles = getHiddenOutputFiles();
+          const visibleFiles = files.filter(f => !hiddenFiles.includes(f.name));
+          
+          if (visibleFiles.length === 0) {
+            emptyState.classList.remove('hidden');
+            return;
+          }
+          
+          emptyState.classList.add('hidden');
+          
+          visibleFiles.forEach(f => {
+            const div = document.createElement('div');
+            div.className = 'queue-item';
+            
+            const header = document.createElement('div');
+            header.className = 'queue-item-header';
+            
+            const titleDiv = document.createElement('div');
+            titleDiv.className = 'queue-item-title';
+            
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'queue-item-name';
+            nameSpan.textContent = f.name;
+            
+            const sizeSpan = document.createElement('span');
+            sizeSpan.className = 'queue-item-size';
+            sizeSpan.textContent = `${(f.size/1e6).toFixed(1)} MB`;
+            
+            titleDiv.appendChild(nameSpan);
+            titleDiv.appendChild(sizeSpan);
+            header.appendChild(titleDiv);
+            
+            const actions = document.createElement('div');
+            actions.className = 'queue-item-actions';
+            
+            const btnDownload = document.createElement('a');
+            btnDownload.textContent = '⬇ Download';
+            btnDownload.className = 'btn btn-primary btn-sm';
+            btnDownload.href = `${window.__BASE_PATH__}/api/outputs/download?file=${encodeURIComponent(f.name)}`;
+            btnDownload.download = true;
+            
+            const btnClear = document.createElement('button');
+            btnClear.textContent = '✕ Clear';
+            btnClear.className = 'btn btn-secondary btn-sm';
+            btnClear.onclick = () => {
+              hideOutputFile(f.name);
+              refreshOutputs();
+            };
+            
+            const btnDel = document.createElement('button');
+            btnDel.textContent = '🗑 Delete';
+            btnDel.className = 'btn btn-danger btn-sm';
+            btnDel.onclick = async () => {
+              if (!confirm(`Are you sure you want to delete "${f.name}"?\n\nThis action cannot be undone.`)) return;
+              try {
+                const delRes = await fetch(`${window.__BASE_PATH__}/api/outputs/${encodeURIComponent(f.name)}`, {
+                  method: 'DELETE'
+                });
+                if (delRes.ok) {
+                  // Also remove from hidden list if it was hidden
+                  const hidden = getHiddenOutputFiles();
+                  const updatedHidden = hidden.filter(name => name !== f.name);
+                  setHiddenOutputFiles(updatedHidden);
+                  refreshOutputs();
+                } else {
+                  alert('Failed to delete file');
+                }
+              } catch(e) {
+                alert('Error deleting file');
+                console.error(e);
+              }
+            };
+            
+            actions.appendChild(btnDownload);
+            actions.appendChild(btnClear);
+            actions.appendChild(btnDel);
+            
+            div.appendChild(header);
+            div.appendChild(actions);
+            container.appendChild(div);
+          });
+        } catch(e) {
+          console.error('Failed to refresh outputs:', e);
+        }
+      }
+      
+      document.getElementById('btn-refresh-outputs').onclick = refreshOutputs;
+      
+      // Initialize
+      loadQueue();
+      loadServerFolderInfo();
+      refreshOutputs();
+    </script>
+  </body>
+</html>
