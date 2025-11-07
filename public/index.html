@@ -902,9 +902,12 @@
       const basePath = '/' + (pathParts.length ? pathParts[0] : '');
       window.__BASE_PATH__ = basePath;
     </script>
-    <script src="socket.io/socket.io.js"></script>
     <script>
-      const ioClient = io({ path: `${window.__BASE_PATH__}/socket.io` });
+      // Load Socket.IO from the correct path
+      const script = document.createElement('script');
+      script.src = `${window.__BASE_PATH__}/socket.io/socket.io.js`;
+      script.onload = () => {
+        const ioClient = io({ path: `${window.__BASE_PATH__}/socket.io` });
 
       async function loadServerFolderInfo() {
         try {
@@ -1509,6 +1512,8 @@
       loadQueue();
       loadServerFolderInfo();
       refreshOutputs();
+      };
+      document.head.appendChild(script);
     </script>
   </body>
 </html>

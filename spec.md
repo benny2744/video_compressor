@@ -88,15 +88,16 @@ A production-ready web-based video compression application that uses local serve
 - ✅ **Worker**: Single worker function that:
   - Monitors queue for next task
   - Processes one task at a time using ffmpeg
-  - Uses NVIDIA NVENC hardware acceleration when available
+  - Uses NVIDIA NVENC hardware acceleration when available (with automatic CPU fallback)
   - Executes ffmpeg commands based on preset settings
   - For server folder files: saves output in same directory as input
   - For uploaded files: saves output to `/app/outputs`
   - Parses ffmpeg output for progress (time/percentage)
   - Updates task status and progress via WebSocket
-  - Handles errors gracefully
+  - Handles errors gracefully (includes NVENC failure retry with CPU encoding)
   - Manages output file naming (timestamp-based)
   - Validates uploaded files are video files before processing
+  - Triggers Nextcloud file index refresh for server folder files (when configured)
 
 ### 3.4 Output File Management
 - ✅ **Output Locations**:
@@ -273,7 +274,8 @@ A production-ready web-based video compression application that uses local serve
 - ✅ `USE_NVENC`: Enable NVENC hardware acceleration (default: `true`)
 - ✅ `ALLOWED_ORIGINS`: CORS allowed origins (empty = same-origin)
 - ✅ `NVIDIA_VISIBLE_DEVICES`: GPU access (default: `all`)
-- ✅ `NVIDIA_DRIVER_CAPABILITIES`: GPU capabilities (default: `all`)
+- ✅ `NVIDIA_DRIVER_CAPABILITIES`: GPU capabilities (default: `compute,video,utility`)
+- ✅ `NEXTCLOUD_REFRESH_CMD`: Command to refresh Nextcloud file index (optional, e.g., `docker exec nextcloud php occ files:scan`)
 
 ### Docker Compose:
 - ✅ **Service**: `compressor`
@@ -281,6 +283,8 @@ A production-ready web-based video compression application that uses local serve
 - ✅ **Ports**: `3021:3010` (host:container)
 - ✅ **Restart Policy**: `unless-stopped`
 - ✅ **Runtime**: `nvidia` for GPU access
+- ✅ **GPU Reservation**: Explicit GPU device reservation with compute/video/utility capabilities
+- ✅ **Docker Socket**: Mounted for Nextcloud integration (optional)
 
 ### Nginx Configuration:
 - ✅ **Subpath**: `/compressor`
@@ -304,7 +308,8 @@ A production-ready web-based video compression application that uses local serve
 - ✅ **File Validation**: Files validated before processing
 - ✅ **Error Logging**: Detailed error messages logged to console
 - ✅ **Graceful Failure**: Failed tasks marked as "Failed" with error message
-- ✅ **NVENC Fallback**: Automatic fallback to CPU encoding if NVENC unavailable
+- ✅ **NVENC Fallback**: Automatic fallback to CPU encoding (libx264) if NVENC fails or CUDA initialization errors occur
+- ✅ **Retry Logic**: Tasks that fail with NVENC errors are automatically retried with CPU encoding
 
 ### Performance:
 - ✅ **NVENC Hardware Acceleration**: Significantly faster than CPU encoding
@@ -362,12 +367,14 @@ A production-ready web-based video compression application that uses local serve
 - ✅ Prominent source selection tabs
 
 ### Advanced Features:
-- ✅ NVIDIA NVENC hardware acceleration
+- ✅ NVIDIA NVENC hardware acceleration with CPU fallback
 - ✅ Recursive server folder browsing
 - ✅ File size and time estimation
 - ✅ Background processing (survives page close)
 - ✅ Output file management (hide/delete)
 - ✅ Multiple file upload support
+- ✅ Nextcloud file index auto-refresh (for server folder files)
+- ✅ User instructions in UI (informing users processing continues when they leave)
 
 ## 13. File Structure
 
@@ -405,5 +412,33 @@ Compressor/
 ---
 
 **Status**: Production Ready ✅
-**Last Updated**: November 6, 2025
-**Version**: 1.0.0
+**Last Updated**: November 7, 2025
+**Version**: 1.0.1
+
+## 15. Recent Updates (v1.0.1)
+
+### NVENC/CUDA Fixes
+- ✅ Fixed CUDA initialization issues by ensuring `nvidia-persistenced` runs without `--no-persistence-mode` flag
+- ✅ Implemented automatic NVENC fallback: if NVENC fails with CUDA errors, tasks automatically retry with CPU encoding (libx264)
+- ✅ Built FFmpeg from source with NVENC API 12.1 headers (compatible with NVIDIA driver 535.274.02)
+- ✅ Added proper GPU device reservation in Docker Compose with explicit capabilities
+- ✅ Configured `NVIDIA_DRIVER_CAPABILITIES=compute,video,utility` for optimal GPU access
+- ✅ Created symlink for `libcuda.so` to ensure FFmpeg can find CUDA libraries
+
+### Nextcloud Integration
+- ✅ Added `NEXTCLOUD_REFRESH_CMD` environment variable for automatic file index refresh
+- ✅ Implemented automatic Nextcloud `occ files:scan` trigger after server folder file compression
+- ✅ Mounted Docker socket to container for executing Nextcloud commands
+- ✅ Properly constructs Nextcloud-specific paths (`/username/files/Main/Files/[relative_path]`)
+
+### UI Improvements
+- ✅ Fixed Socket.IO path to work with BASE_PATH (`/compressor/socket.io`)
+- ✅ Added user instructions informing them processing continues when they leave the page
+- ✅ Added tip that completed files remain available after leaving the page
+
+### System Requirements
+- NVIDIA GPU with NVENC support (tested with RTX 3080)
+- NVIDIA Driver 535.274.02 or compatible
+- `nvidia-persistenced` service running without `--no-persistence-mode`
+- Docker with NVIDIA Container Toolkit
+- For Nextcloud integration: Docker socket access and Nextcloud running in accessible container

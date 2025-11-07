@@ -21,6 +21,7 @@ const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads
 const OUTPUT_DIR = process.env.OUTPUT_DIR || path.join(__dirname, '..', 'outputs');
 const SERVER_FOLDER_PATH = process.env.SERVER_FOLDER_PATH || '/mnt/storage/Yungu Photos and Media/Files';
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+const NEXTCLOUD_REFRESH_CMD = process.env.NEXTCLOUD_REFRESH_CMD || ''; // e.g., "docker exec nextcloud php occ files:scan" or "/path/to/occ files:scan"
 
 // Ensure directories exist
 for (const dir of [UPLOAD_DIR, OUTPUT_DIR, SERVER_FOLDER_PATH]) {
@@ -365,9 +366,11 @@ function maybeStartWorker() {
   });
 }
 
-function ffmpegPresetArgs(preset) {
+function ffmpegPresetArgs(preset, useNvencOverride = null) {
   // Common params
-  const useNvenc = String(process.env.USE_NVENC || 'true').toLowerCase() !== 'false' && nvencAvailable;
+  // useNvencOverride allows forcing CPU encoding even if NVENC is detected
+  const useNvenc = useNvencOverride !== null ? useNvencOverride : 
+                    (String(process.env.USE_NVENC || 'true').toLowerCase() !== 'false' && nvencAvailable);
   const common = useNvenc ? [
     '-c:v', 'h264_nvenc',
     '-preset', 'p4',          // balanced quality/speed
@@ -414,6 +417,70 @@ function parseFfmpegProgress(line) {
   }
   const speed = speedMatch ? speedMatch[1] : null;
   return { currentTimeSec, speed };
+}
+
+async function triggerNextcloudRefresh(filePath) {
+  if (!NEXTCLOUD_REFRESH_CMD) {
+    console.log('[Nextcloud] Refresh command not configured, skipping');
+    return;
+  }
+
+  // Extract the relative path from SERVER_FOLDER_PATH for Nextcloud scan
+  // SERVER_FOLDER_PATH maps to /Main/Files in Nextcloud external storage
+  // Nextcloud path format: /username/files/Main/Files/[relative_path]
+  let relativePath = filePath;
+  if (filePath.startsWith(SERVER_FOLDER_PATH)) {
+    relativePath = filePath.slice(SERVER_FOLDER_PATH.length).replace(/^\//, '');
+  }
+
+  // Construct Nextcloud path format
+  // External storage is mounted at /Main for user "benny"
+  // So path becomes: /benny/files/Main/Files/[filename]
+  const NEXTCLOUD_USER = process.env.NEXTCLOUD_USER || 'benny';
+  const nextcloudPath = `/${NEXTCLOUD_USER}/files/Main/Files/${relativePath}`;
+
+  // If NEXTCLOUD_REFRESH_CMD contains "files:scan", append the path
+  // Otherwise, assume it's a full command with path already included
+  const cmdParts = NEXTCLOUD_REFRESH_CMD.trim().split(/\s+/);
+  const hasScanCommand = cmdParts.some(part => part.includes('files:scan'));
+  
+  let commandToRun;
+  if (hasScanCommand && !cmdParts.some(part => part === '--path' || part.startsWith('--path='))) {
+    // Command like "docker exec nextcloud php occ files:scan" - append --path
+    commandToRun = `${NEXTCLOUD_REFRESH_CMD} --path="${nextcloudPath}"`;
+  } else {
+    // Full command provided (may already include --path or be a custom script)
+    commandToRun = NEXTCLOUD_REFRESH_CMD;
+  }
+
+  return new Promise((resolve) => {
+    console.log(`[Nextcloud] Triggering refresh for: ${relativePath}`);
+    console.log(`[Nextcloud] Nextcloud path: ${nextcloudPath}`);
+    console.log(`[Nextcloud] Command: ${commandToRun}`);
+    // Use shell execution to handle complex commands like "docker exec container cmd"
+    const child = spawn(commandToRun, [], { shell: true });
+    let stdout = '';
+    let stderr = '';
+    
+    child.stdout.on('data', (data) => { stdout += data.toString(); });
+    child.stderr.on('data', (data) => { stderr += data.toString(); });
+    
+    child.on('close', (code) => {
+      if (code === 0) {
+        console.log(`[Nextcloud] Refresh completed successfully`);
+        if (stdout.trim()) console.log(`[Nextcloud] Output: ${stdout.trim()}`);
+      } else {
+        console.warn(`[Nextcloud] Refresh command exited with code ${code}`);
+        if (stderr) console.warn(`[Nextcloud] stderr: ${stderr}`);
+      }
+      resolve();
+    });
+    
+    child.on('error', (err) => {
+      console.warn(`[Nextcloud] Failed to execute refresh command: ${err.message}`);
+      resolve(); // Don't fail the compression task if Nextcloud refresh fails
+    });
+  });
 }
 
 async function processTask(task) {
@@ -463,64 +530,107 @@ async function processTask(task) {
     });
   } catch {}
 
-  await new Promise((resolve) => {
-    const args = ['-y', '-i', task.filePath, ...ffmpegPresetArgs(task.preset), outPath];
-    const child = spawn('ffmpeg', args);
-    let stderrOutput = '';
-    child.stderr.on('data', (data) => {
-      const line = data.toString();
-      stderrOutput += line;
-      const { currentTimeSec, speed } = parseFfmpegProgress(line);
-      if (currentTimeSec != null && totalDurationSec) {
-        const percent = Math.max(0, Math.min(100, Math.round((currentTimeSec / totalDurationSec) * 100)));
-        task.progress = percent;
-        broadcastTaskProgress(task, { percent, currentTimeSec, totalDurationSec, speed });
-      }
-    });
-    child.on('close', (code) => {
-      if (code === 0 && fs.existsSync(outPath)) {
-        const outStat = fs.statSync(outPath);
-        task.status = 'Completed';
-        task.outputPath = outPath;
-        task.compressedSize = outStat.size;
-        task.completedAt = Date.now();
-        broadcastTaskStatus(task);
-        // Move to history
-        history.unshift(task);
-        // Remove from queue
-        queue = queue.filter(t => t.id !== task.id);
-        broadcastQueue();
-      } else {
+  // Try encoding with fallback to CPU if NVENC fails
+  const tryEncode = async (useNvencAttempt) => {
+    return new Promise((resolve) => {
+      // Force CPU encoding if this is a retry after NVENC failure
+      const originalUseNvenc = String(process.env.USE_NVENC || 'true').toLowerCase() !== 'false' && nvencAvailable;
+      const useNvenc = useNvencAttempt && originalUseNvenc;
+      
+      const args = ['-y', '-i', task.filePath, ...ffmpegPresetArgs(task.preset, useNvenc), outPath];
+      const child = spawn('ffmpeg', args);
+      let stderrOutput = '';
+      child.stderr.on('data', (data) => {
+        const line = data.toString();
+        stderrOutput += line;
+        const { currentTimeSec, speed } = parseFfmpegProgress(line);
+        if (currentTimeSec != null && totalDurationSec) {
+          const percent = Math.max(0, Math.min(100, Math.round((currentTimeSec / totalDurationSec) * 100)));
+          task.progress = percent;
+          broadcastTaskProgress(task, { percent, currentTimeSec, totalDurationSec, speed });
+        }
+      });
+      child.on('close', async (code) => {
+        if (code === 0 && fs.existsSync(outPath)) {
+          const outStat = fs.statSync(outPath);
+          task.status = 'Completed';
+          task.outputPath = outPath;
+          task.compressedSize = outStat.size;
+          task.completedAt = Date.now();
+          broadcastTaskStatus(task);
+          // Move to history
+          history.unshift(task);
+          // Remove from queue
+          queue = queue.filter(t => t.id !== task.id);
+          broadcastQueue();
+          
+          // Trigger Nextcloud refresh for server folder files
+          if (task.sourceType === 'server_folder') {
+            await triggerNextcloudRefresh(outPath);
+          }
+          persist();
+          resolve({ success: true });
+        } else {
+          // Check if it's a CUDA initialization error and we haven't retried yet
+          // Look for CUDA errors or encoder errors when using NVENC
+          const isCudaError = useNvencAttempt && (
+            stderrOutput.includes('CUDA_ERROR_NOT_INITIALIZED') || 
+            (stderrOutput.includes('Error while opening encoder') && stderrOutput.includes('h264_nvenc')) ||
+            (stderrOutput.includes('cuInit') && stderrOutput.includes('failed'))
+          );
+          
+          if (isCudaError && originalUseNvenc) {
+            console.warn(`[Task ${task.id}] NVENC failed with CUDA error, retrying with CPU encoding...`);
+            // Clean up failed output file if it exists
+            if (fs.existsSync(outPath)) {
+              try { fs.unlinkSync(outPath); } catch {}
+            }
+            // Retry with CPU encoding
+            task.progress = 0;
+            broadcastTaskStatus(task);
+            resolve({ success: false, retry: true });
+          } else {
+            task.status = 'Failed';
+            const errorMsg = `ffmpeg exited with code ${code}`;
+            task.error = errorMsg;
+            task.completedAt = Date.now();
+            console.error(`[Task ${task.id}] Processing failed:`, errorMsg);
+            console.error(`[Task ${task.id}] ffmpeg command:`, args.join(' '));
+            console.error(`[Task ${task.id}] ffmpeg stderr (last 500 chars):`, stderrOutput.slice(-500));
+            broadcastTaskStatus(task);
+            // Keep failed task in history
+            history.unshift(task);
+            queue = queue.filter(t => t.id !== task.id);
+            broadcastQueue();
+            persist();
+            resolve({ success: false, retry: false });
+          }
+        }
+      });
+      child.on('error', (err) => {
         task.status = 'Failed';
-        const errorMsg = `ffmpeg exited with code ${code}`;
+        const errorMsg = `Failed to spawn ffmpeg: ${err.message}`;
         task.error = errorMsg;
         task.completedAt = Date.now();
-        console.error(`[Task ${task.id}] Processing failed:`, errorMsg);
-        console.error(`[Task ${task.id}] ffmpeg command:`, args.join(' '));
-        console.error(`[Task ${task.id}] ffmpeg stderr (last 500 chars):`, stderrOutput.slice(-500));
+        console.error(`[Task ${task.id}] Spawn error:`, err);
         broadcastTaskStatus(task);
-        // Keep failed task in history
         history.unshift(task);
         queue = queue.filter(t => t.id !== task.id);
+        persist();
         broadcastQueue();
-      }
-      persist();
-      resolve();
+        resolve({ success: false, retry: false });
+      });
     });
-    child.on('error', (err) => {
-      task.status = 'Failed';
-      const errorMsg = `Failed to spawn ffmpeg: ${err.message}`;
-      task.error = errorMsg;
-      task.completedAt = Date.now();
-      console.error(`[Task ${task.id}] Spawn error:`, err);
-      broadcastTaskStatus(task);
-      history.unshift(task);
-      queue = queue.filter(t => t.id !== task.id);
-      persist();
-      broadcastQueue();
-      resolve();
-    });
-  });
+  };
+
+  // First attempt with NVENC if available
+  const useNvenc = String(process.env.USE_NVENC || 'true').toLowerCase() !== 'false' && nvencAvailable;
+  let result = await tryEncode(useNvenc);
+  
+  // If NVENC failed with CUDA error, retry with CPU
+  if (!result.success && result.retry) {
+    result = await tryEncode(false);
+  }
 }
 
 // Cleanup job: every hour

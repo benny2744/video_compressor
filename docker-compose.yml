@@ -6,9 +6,16 @@ services:
     container_name: video-compressor
     restart: unless-stopped
     runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, compute, video, utility]
     environment:
       - NVIDIA_VISIBLE_DEVICES=all
-      - NVIDIA_DRIVER_CAPABILITIES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,video,utility
       - BASE_PATH=/compressor
       - PORT=3010
       - SERVER_FOLDER_PATH=/mnt/storage/Yungu Photos and Media/Files
@@ -16,6 +23,13 @@ services:
       - UPLOAD_DIR=/app/uploads
       - OUTPUT_DIR=/app/outputs
       - ALLOWED_ORIGINS=""
+      # Nextcloud refresh command (optional)
+      # Examples:
+      # - If Nextcloud runs in Docker: "docker exec nextcloud php occ files:scan"
+      #   (Note: requires Docker socket access - add "/var/run/docker.sock:/var/run/docker.sock" to volumes)
+      # - If Nextcloud occ is accessible: "/path/to/nextcloud/occ files:scan"
+      # - "docker exec nextcloud php occ files:scan"  # Uncomment and adjust as needed
+      - NEXTCLOUD_REFRESH_CMD=docker exec nextcloud php occ files:scan
     ports:
       - "3021:3010"  # host:container
     volumes:
@@ -23,6 +37,8 @@ services:
       - ./outputs:/app/outputs
       - ./data:/app/data
       - '/mnt/storage/Yungu Photos and Media/Files:/mnt/storage/Yungu Photos and Media/Files'
+      # Docker socket for Nextcloud refresh (required for docker exec commands)
+      - /var/run/docker.sock:/var/run/docker.sock
     # If you prefer building locally instead of the prebuilt image, uncomment below and comment out 'image'
     # build: .
 
