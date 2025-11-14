@@ -3,17 +3,19 @@
 A production-ready web-based video compression application with NVIDIA NVENC hardware acceleration, real-time progress tracking, and Nextcloud integration.
 
 ![Status](https://img.shields.io/badge/status-production-brightgreen)
-![Version](https://img.shields.io/badge/version-1.0.1-blue)
+![Version](https://img.shields.io/badge/version-1.1.0-blue)
 
 ## Features
 
 - 🚀 **NVIDIA NVENC Hardware Acceleration** - Lightning-fast GPU-accelerated video encoding (with automatic CPU fallback)
 - 📁 **Dual Input Sources** - Upload files directly (up to 2GB each) or select from server folder
-- 🎬 **Quality Presets** - Choose Low (8 Mbps), Medium (12 Mbps), or High (20 Mbps) quality with size estimates
+- 🎬 **Quality Presets** - Choose Low (3 Mbps), Medium (8 Mbps), or High (12 Mbps) quality with dynamic size estimates
 - 📊 **Real-time Progress** - Live progress updates via WebSocket (survives page close)
-- 🔄 **Queue Management** - Multi-user queue with drag-and-drop reordering
+- 🔄 **Queue Management** - Multi-user queue with drag-and-drop reordering, delete queued tasks, cancel processing tasks
+- 📈 **Dynamic Size Estimates** - Accurate compression estimates based on actual file encoding (bitrate, duration, codec)
+- 🎞️ **File Metadata Display** - View codec, resolution, bitrate, duration, and frame rate for selected files
 - ☁️ **Nextcloud Integration** - Automatic file index refresh for server folder files
-- 🎯 **Professional UI** - Modern, responsive dark-themed interface
+- 🎯 **Professional UI** - Modern, responsive dark-themed interface with improved preset selection
 - 💾 **Persistent State** - Queue survives server restarts
 - 🧹 **Auto Cleanup** - Automatic cleanup of old files and task history
 
@@ -92,14 +94,17 @@ To enable automatic Nextcloud file index refresh after compression:
 
 ### Server Folder
 1. Click "Server Folder" tab
-2. Select a video from the dropdown
-3. Choose quality preset
-4. Click "Add to Queue"
+2. Click "Refresh Folder" to load videos from server directory
+3. Select a video from the enhanced dropdown (shows file size)
+4. View file metadata (codec, resolution, bitrate, duration, frame rate) displayed automatically
+5. Choose quality preset (estimates update dynamically based on file encoding)
+6. Click "Add to Queue"
 
 ### Queue Management
-- **Reorder**: Drag tasks up/down
-- **Remove**: Click trash icon
-- **Monitor**: Watch real-time progress
+- **Reorder**: Drag tasks up/down (queued items only)
+- **Delete**: Remove queued tasks with "🗑 Delete" button
+- **Cancel**: Stop processing tasks with "⏹ Cancel" button (kills encoding process)
+- **Monitor**: Watch real-time progress with percentage and speed
 - **Download**: Download completed files
 
 ### Important Notes
@@ -111,11 +116,21 @@ To enable automatic Nextcloud file index refresh after compression:
 
 | Preset | Video Bitrate | Audio Bitrate | Typical Size Reduction | Speed |
 |--------|--------------|---------------|----------------------|-------|
-| **Low** | 8 Mbps | 160 kbps | ~80% (1/5 original) | ~30s per minute of video |
-| **Medium** | 12 Mbps | 160 kbps | ~70% (1/3 original) | ~40s per minute of video |
-| **High** | 20 Mbps | 160 kbps | ~50% (1/2 original) | ~50s per minute of video |
+| **Low** | 3 Mbps | 160 kbps | ~80% (1/5 original) | ~15s per minute of video |
+| **Medium** | 8 Mbps | 160 kbps | ~50% (1/2 original) | ~20s per minute of video |
+| **High** | 12 Mbps | 160 kbps | ~25% reduction | ~25s per minute of video |
 
-*Compression at medium settings can reduce most phone/camera videos to 1/10th the size with little to no visible loss of quality on computer and mobile displays.*
+*Size estimates are calculated dynamically based on actual file encoding (bitrate, duration, codec). Compression at medium settings provides excellent quality for sharing while significantly reducing file size.*
+
+### Dynamic Size Estimates
+
+The application automatically extracts video metadata (codec, bitrate, duration, resolution, frame rate) from uploaded and server folder files. Size estimates are calculated using:
+- **Actual file bitrate** - More accurate than generic assumptions
+- **Video duration** - Precise time-based calculations
+- **Target preset bitrate** - Shows exact bitrate reduction (e.g., "45 Mbps → 8 Mbps")
+- **Estimated encode time** - Based on NVENC performance
+
+This ensures estimates reflect the actual compression results you'll achieve.
 
 ## Technical Architecture
 
@@ -199,8 +214,11 @@ See `spec.md` for complete API documentation.
 
 - `GET /compressor/api/queue` - Get current queue
 - `POST /compressor/api/queue` - Add task to queue
-- `POST /compressor/api/upload` - Upload video file(s)
-- `GET /compressor/api/server-files` - List server folder videos
+- `DELETE /compressor/api/queue/:taskId` - Delete queued task or cancel processing task
+- `POST /compressor/api/upload` - Upload video file(s) (returns metadata)
+- `GET /compressor/api/server-folder` - List server folder videos
+- `GET /compressor/api/server-folder/file-info` - Get metadata for server folder file
+- `GET /compressor/api/estimate-size` - Get size estimate (supports duration/bitrate params)
 - `GET /compressor/api/tasks/:id/download` - Download compressed video
 
 ### WebSocket Events
@@ -264,7 +282,16 @@ For issues, questions, or contributions, please refer to the project repository.
 
 ---
 
-**Version**: 1.0.1  
-**Last Updated**: November 7, 2025  
+**Version**: 1.1.0  
+**Last Updated**: November 14, 2025  
 **Status**: Production Ready ✅
+
+### Recent Updates (v1.1.0)
+
+- ✨ **Updated Quality Presets**: Low (3 Mbps), Medium (8 Mbps), High (12 Mbps)
+- 📊 **Dynamic Size Estimates**: Estimates now based on actual file encoding metadata
+- 🎞️ **File Metadata Display**: Shows codec, resolution, bitrate, duration, and frame rate
+- 🗑️ **Enhanced Queue Management**: Delete queued tasks, cancel processing tasks
+- 🎨 **Improved UI**: Better preset selection layout, enhanced server folder dropdown
+- 🔧 **NVENC Device Support**: Fixed NVENC access with proper device mounting
 

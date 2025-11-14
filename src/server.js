@@ -147,12 +147,51 @@ router.post('/api/queue', (req, res) => {
 
 router.delete('/api/queue/:taskId', (req, res) => {
   const { taskId } = req.params;
-  const idx = queue.findIndex(t => t.id === taskId && t.status === 'Queued');
-  if (idx === -1) return res.status(404).json({ error: 'task not found or not removable' });
-  const [removed] = queue.splice(idx, 1);
+  const idx = queue.findIndex(t => t.id === taskId);
+  if (idx === -1) return res.status(404).json({ error: 'task not found' });
+  
+  const task = queue[idx];
+  
+  // If task is processing, cancel the ffmpeg process
+  if (task.status === 'Processing') {
+    const process = activeProcesses.get(taskId);
+    if (process) {
+      try {
+        process.kill('SIGTERM');
+        console.log(`[Task ${taskId}] Cancelled processing task`);
+      } catch (err) {
+        console.error(`[Task ${taskId}] Error killing process:`, err);
+      }
+      activeProcesses.delete(taskId);
+    }
+    
+    // Clean up partial output file if it exists
+    if (task.outputPath && fs.existsSync(task.outputPath)) {
+      try {
+        fs.unlinkSync(task.outputPath);
+      } catch (err) {
+        console.error(`[Task ${taskId}] Error cleaning up output file:`, err);
+      }
+    }
+    
+    // Mark as cancelled and move to history
+    task.status = 'Failed';
+    task.error = 'Cancelled by user';
+    task.completedAt = Date.now();
+    history.unshift(task);
+    queue = queue.filter(t => t.id !== taskId);
+    workerActive = false; // Reset worker state so next task can start
+    maybeStartWorker(); // Start next task if available
+  } else if (task.status === 'Queued') {
+    // Simple removal for queued tasks
+    queue.splice(idx, 1);
+  } else {
+    return res.status(400).json({ error: 'task cannot be deleted in current state' });
+  }
+  
   persist();
   broadcastQueue();
-  res.json(removed);
+  res.json(task);
 });
 
 router.patch('/api/queue/reorder', (req, res) => {
@@ -235,6 +274,101 @@ router.get('/api/server-folder', (req, res) => {
   }
 });
 
+function resolveServerFolderPath(relativePath) {
+  if (!relativePath || typeof relativePath !== 'string') throw new Error('file path required');
+  const normalized = path.normalize(relativePath).replace(/^(\.\.(\/|\\|$))+/g, '');
+  const absolutePath = path.join(SERVER_FOLDER_PATH, normalized);
+  if (!absolutePath.startsWith(SERVER_FOLDER_PATH)) {
+    throw new Error('invalid path');
+  }
+  return { absolutePath, normalized };
+}
+
+async function getVideoMetadata(videoPath) {
+  return new Promise((resolve, reject) => {
+    const args = [
+      '-v', 'error',
+      '-select_streams', 'v:0',
+      '-show_entries', 'stream=codec_name,codec_long_name,profile,width,height,bit_rate,avg_frame_rate',
+      '-show_entries', 'format=duration,bit_rate,size,format_name',
+      '-of', 'json',
+      videoPath,
+    ];
+    const probe = spawn('ffprobe', args);
+    let output = '';
+    let errorOutput = '';
+
+    probe.stdout.on('data', (data) => { output += data.toString(); });
+    probe.stderr.on('data', (data) => { errorOutput += data.toString(); });
+
+    probe.on('close', (code) => {
+      if (code !== 0) {
+        return reject(new Error(errorOutput.trim() || 'ffprobe failed'));
+      }
+      try {
+        const parsed = JSON.parse(output || '{}');
+        const stream = Array.isArray(parsed.streams) ? parsed.streams[0] : null;
+        const format = parsed.format || {};
+        const durationSeconds = format.duration ? parseFloat(format.duration) : null;
+        const formatBitrate = format.bit_rate ? parseInt(format.bit_rate, 10) : null;
+        const streamBitrate = stream && stream.bit_rate ? parseInt(stream.bit_rate, 10) : null;
+        const bitRate = formatBitrate || streamBitrate || null;
+        let frameRate = null;
+        if (stream && stream.avg_frame_rate && stream.avg_frame_rate.includes('/')) {
+          const [num, den] = stream.avg_frame_rate.split('/').map(v => parseFloat(v));
+          if (num && den) frameRate = num / den;
+        }
+        resolve({
+          durationSeconds: Number.isFinite(durationSeconds) ? durationSeconds : null,
+          bitRate: Number.isFinite(bitRate) ? bitRate : null,
+          codecName: stream?.codec_name || null,
+          codecLongName: stream?.codec_long_name || null,
+          profile: stream?.profile || null,
+          width: stream?.width || null,
+          height: stream?.height || null,
+          frameRate: Number.isFinite(frameRate) ? frameRate : null,
+          formatName: format?.format_name || null,
+          size: format?.size ? parseInt(format.size, 10) : null,
+        });
+      } catch (err) {
+        reject(err);
+      }
+    });
+
+    probe.on('error', (err) => {
+      reject(err);
+    });
+  });
+}
+
+router.get('/api/server-folder/file-info', async (req, res) => {
+  try {
+    const { filePath } = req.query;
+    if (!filePath) return res.status(400).json({ error: 'filePath required' });
+    const { absolutePath, normalized } = resolveServerFolderPath(filePath);
+    if (!fs.existsSync(absolutePath)) return res.status(404).json({ error: 'file not found' });
+    const stats = fs.statSync(absolutePath);
+    const metadata = await getVideoMetadata(absolutePath);
+    res.json({
+      path: normalized,
+      name: path.basename(absolutePath),
+      size: stats.size,
+      durationSeconds: metadata.durationSeconds,
+      bitRate: metadata.bitRate,
+      codecName: metadata.codecName,
+      codecLongName: metadata.codecLongName,
+      profile: metadata.profile,
+      width: metadata.width,
+      height: metadata.height,
+      frameRate: metadata.frameRate,
+      formatName: metadata.formatName,
+    });
+  } catch (err) {
+    console.error('[server-folder/file-info] Error:', err.message);
+    res.status(500).json({ error: err.message || 'failed to read file info' });
+  }
+});
+
 // Diagnostics for server folder path (non-breaking addition)
 router.get('/api/server-folder-info', (req, res) => {
   const info = { path: SERVER_FOLDER_PATH, exists: false, readable: false, fileCount: 0 };
@@ -276,31 +410,48 @@ router.get('/api/outputs/download', (req, res) => {
 });
 
 router.get('/api/estimate-size', (req, res) => {
-  const { originalSize, preset } = req.query;
+  const { originalSize, preset, duration, bitRate } = req.query;
   if (!originalSize || !preset) return res.status(400).json({ error: 'originalSize and preset required' });
   const size = parseInt(originalSize, 10);
   if (isNaN(size)) return res.status(400).json({ error: 'invalid size' });
   if (!['low', 'medium', 'high'].includes(preset)) return res.status(400).json({ error: 'invalid preset' });
   
-  // Rough estimates: low ~20% of original, medium ~30%, high ~50% (with audio ~160kbps)
-  const estimates = { low: 0.2, medium: 0.3, high: 0.5 };
-  const estimated = Math.round(size * estimates[preset]);
+  // If we have duration and bitrate, calculate more accurate estimates
+  let estimated, estimatedDuration, estimatedTimeSeconds;
   
-  // Estimate video duration from file size (assuming average bitrate of ~12 Mbps for original)
-  // duration_seconds = (size_bytes * 8) / (bitrate_bps)
-  const estimatedBitrate = 12 * 1024 * 1024; // 12 Mbps in bits per second
-  const estimatedDuration = (size * 8) / estimatedBitrate;
+  if (duration && bitRate) {
+    const durationSec = parseFloat(duration);
+    const originalBitrate = parseFloat(bitRate);
+    const targetBitrates = { low: 3 * 1024 * 1024, medium: 8 * 1024 * 1024, high: 12 * 1024 * 1024 }; // in bits per second
+    const targetBitrate = targetBitrates[preset];
+    
+    // Calculate estimated size based on target bitrate and duration
+    estimated = Math.round((targetBitrate * durationSec) / 8); // Add audio ~160kbps
+    const audioSize = Math.round((160 * 1024 * durationSec) / 8);
+    estimated += audioSize;
+    
+    estimatedDuration = durationSec;
+  } else {
+    // Fallback: use generic estimates based on file size
+    const estimates = { low: 0.2, medium: 0.5, high: 0.75 };
+    estimated = Math.round(size * estimates[preset]);
+    
+    // Estimate duration from file size (assuming average bitrate of ~12 Mbps)
+    const estimatedBitrate = 12 * 1024 * 1024;
+    estimatedDuration = (size * 8) / estimatedBitrate;
+  }
   
   // NVENC encoding time estimates (fraction of video duration)
-  // Low: ~0.15x realtime (very fast), Medium: ~0.2x, High: ~0.25x
   const encodingSpeedMultipliers = { low: 0.15, medium: 0.2, high: 0.25 };
-  const estimatedTimeSeconds = estimatedDuration * encodingSpeedMultipliers[preset];
+  estimatedTimeSeconds = estimatedDuration * encodingSpeedMultipliers[preset];
+  
+  const reduction = ((1 - (estimated / size)) * 100).toFixed(0);
   
   res.json({ 
     estimated, 
     original: size, 
-    reduction: ((1 - estimates[preset]) * 100).toFixed(0),
-    estimatedTimeSeconds: Math.max(5, Math.round(estimatedTimeSeconds)) // Minimum 5 seconds
+    reduction,
+    estimatedTimeSeconds: Math.max(5, Math.round(estimatedTimeSeconds))
   });
 });
 
@@ -318,8 +469,32 @@ router.delete('/api/outputs/:file', (req, res) => {
   }
 });
 
-router.post('/api/upload', uploadLimiter, upload.array('files', 20), (req, res) => {
-  const files = (req.files || []).map(f => ({ storedPath: f.filename, originalname: f.originalname, size: f.size }));
+router.post('/api/upload', uploadLimiter, upload.array('files', 20), async (req, res) => {
+  const files = [];
+  for (const f of req.files || []) {
+    const filePath = path.join(UPLOAD_DIR, f.filename);
+    const fileInfo = { storedPath: f.filename, originalname: f.originalname, size: f.size };
+    
+    // Extract metadata for each uploaded file
+    try {
+      const metadata = await getVideoMetadata(filePath);
+      fileInfo.metadata = {
+        durationSeconds: metadata.durationSeconds,
+        bitRate: metadata.bitRate,
+        codecName: metadata.codecName,
+        codecLongName: metadata.codecLongName,
+        profile: metadata.profile,
+        width: metadata.width,
+        height: metadata.height,
+        frameRate: metadata.frameRate,
+      };
+    } catch (err) {
+      console.warn(`[Upload] Failed to extract metadata for ${f.filename}:`, err.message);
+      // Continue without metadata - estimates will use file size only
+    }
+    
+    files.push(fileInfo);
+  }
   res.json({ files });
 });
 
@@ -332,6 +507,8 @@ app.use(BASE_PATH, router);
 
 // Worker state
 let workerActive = false;
+// Track active ffmpeg processes for cancellation
+const activeProcesses = new Map();
 
 // Check NVENC availability (async check on startup)
 let nvencAvailable = false;
@@ -395,12 +572,12 @@ function ffmpegPresetArgs(preset, useNvencOverride = null) {
     '-ac', '2',
   ];
   if (preset === 'low') {
-    return useNvenc ? [...common, '-b:v', '8M', '-maxrate', '12M', '-bufsize', '24M'] : [...common, '-b:v', '8M', '-maxrate', '12M', '-bufsize', '24M'];
+    return useNvenc ? [...common, '-b:v', '3M', '-maxrate', '4.5M', '-bufsize', '9M'] : [...common, '-b:v', '3M', '-maxrate', '4.5M', '-bufsize', '9M'];
   }
   if (preset === 'medium') {
-    return useNvenc ? [...common, '-b:v', '12M', '-maxrate', '18M', '-bufsize', '36M'] : [...common, '-b:v', '12M', '-maxrate', '18M', '-bufsize', '36M'];
+    return useNvenc ? [...common, '-b:v', '8M', '-maxrate', '12M', '-bufsize', '24M'] : [...common, '-b:v', '8M', '-maxrate', '12M', '-bufsize', '24M'];
   }
-  return useNvenc ? [...common, '-b:v', '20M', '-maxrate', '30M', '-bufsize', '60M'] : [...common, '-b:v', '20M', '-maxrate', '30M', '-bufsize', '60M'];
+  return useNvenc ? [...common, '-b:v', '12M', '-maxrate', '18M', '-bufsize', '36M'] : [...common, '-b:v', '12M', '-maxrate', '18M', '-bufsize', '36M'];
 }
 
 function parseFfmpegProgress(line) {
@@ -509,6 +686,9 @@ async function processTask(task) {
     // Direct upload - save to OUTPUT_DIR
     outPath = path.join(OUTPUT_DIR, `${dateStr}_${task.preset}${ext}`);
   }
+  
+  // Store output path for cancellation cleanup
+  task.outputPath = outPath;
 
   // Determine duration using ffprobe for better progress percentage
   let totalDurationSec = null;
@@ -539,6 +719,10 @@ async function processTask(task) {
       
       const args = ['-y', '-i', task.filePath, ...ffmpegPresetArgs(task.preset, useNvenc), outPath];
       const child = spawn('ffmpeg', args);
+      
+      // Store process for cancellation
+      activeProcesses.set(task.id, child);
+      
       let stderrOutput = '';
       child.stderr.on('data', (data) => {
         const line = data.toString();
@@ -551,6 +735,9 @@ async function processTask(task) {
         }
       });
       child.on('close', async (code) => {
+        // Clean up process tracking
+        activeProcesses.delete(task.id);
+        
         if (code === 0 && fs.existsSync(outPath)) {
           const outStat = fs.statSync(outPath);
           task.status = 'Completed';
@@ -608,6 +795,9 @@ async function processTask(task) {
         }
       });
       child.on('error', (err) => {
+        // Clean up process tracking
+        activeProcesses.delete(task.id);
+        
         task.status = 'Failed';
         const errorMsg = `Failed to spawn ffmpeg: ${err.message}`;
         task.error = errorMsg;

@@ -313,21 +313,29 @@
       /* Preset Selection */
       .presets {
         display: flex;
-        flex-direction: column;
+        flex-wrap: wrap;
         gap: 0.75rem;
         margin-bottom: 1.5rem;
       }
       
       .preset-option {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0.875rem;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 1rem;
         background: var(--bg-secondary);
         border: 2px solid var(--border);
         border-radius: var(--radius-sm);
         cursor: pointer;
         transition: all 0.2s ease;
+        flex: 1;
+        min-width: 200px;
+      }
+      
+      .preset-header {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
       }
       
       .preset-option:hover {
@@ -368,7 +376,125 @@
       
       .preset-option:has(input:checked) {
         border-color: var(--accent);
-        background: rgba(59, 130, 246, 0.1);
+        background: rgba(59, 130, 246, 0.12);
+      }
+      
+      .preset-metrics {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+      
+      .preset-metrics strong {
+        color: var(--text);
+      }
+      
+      .server-select-label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 0.35rem;
+        color: var(--text);
+      }
+      
+      .server-select-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border: 2px solid rgba(59, 130, 246, 0.6);
+        border-radius: var(--radius);
+        background: rgba(37, 99, 235, 0.08);
+        box-shadow: var(--shadow-sm);
+      }
+      
+      .server-select-wrapper:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+      }
+      
+      .server-select-icon {
+        font-size: 1.25rem;
+        opacity: 0.8;
+      }
+      
+      .server-select {
+        flex: 1;
+        background: transparent;
+        border: none;
+        color: var(--text);
+        font-size: 1rem;
+        font-weight: 500;
+        appearance: none;
+      }
+      
+      .server-select option {
+        color: #0f172a;
+      }
+      
+      .server-select:focus {
+        outline: none;
+      }
+      
+      .server-select-chevron {
+        font-size: 0.9rem;
+        color: var(--text-muted);
+      }
+      
+      .file-info-card {
+        margin-top: 0.75rem;
+        padding: 1rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        background: var(--bg-secondary);
+        box-shadow: var(--shadow-sm);
+      }
+      
+      .file-info-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        margin-bottom: 0.75rem;
+      }
+      
+      .file-info-title {
+        font-weight: 600;
+        color: var(--text);
+      }
+      
+      .file-info-path {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+      
+      .file-info-size {
+        font-weight: 600;
+        color: var(--accent-light);
+      }
+      
+      .file-info-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 0.75rem;
+      }
+      
+      .file-info-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-dim);
+      }
+      
+      .file-info-value {
+        font-size: 0.95rem;
+        color: var(--text);
+      }
+      
+      .file-info-error {
+        color: var(--error);
+        font-weight: 600;
       }
       
       /* Queue Items */
@@ -717,7 +843,7 @@
           <div class="instruction-step">
             <div class="instruction-step-number">2</div>
             <div class="instruction-step-content">
-              <strong>Select Quality:</strong> Choose Low (8 Mbps), Medium (12 Mbps), or High (20 Mbps) quality preset. Estimated output size reduction is shown next to each option.
+              <strong>Select Quality:</strong> Choose Low (3 Mbps), Medium (8 Mbps), or High (12 Mbps) quality preset. Estimated output size reduction is shown next to each option.
             </div>
           </div>
           <div class="instruction-step">
@@ -785,9 +911,46 @@
             </button>
           </div>
           <div class="mb-2">
-            <select id="server-files">
-              <option value="">Select a video file...</option>
-            </select>
+            <label class="server-select-label" for="server-files">Select a video file</label>
+            <div class="server-select-wrapper">
+              <span class="server-select-icon">🎞️</span>
+              <select id="server-files" class="server-select">
+                <option value="">Select a video file...</option>
+              </select>
+              <span class="server-select-chevron">▾</span>
+            </div>
+          </div>
+          <div id="server-file-info" class="file-info-card hidden">
+            <div class="file-info-header">
+              <div>
+                <div class="file-info-title" id="file-info-name">No file selected</div>
+                <div class="file-info-path" id="file-info-path"></div>
+              </div>
+              <div class="file-info-size" id="file-info-size"></div>
+            </div>
+            <div class="file-info-grid">
+              <div>
+                <div class="file-info-label">Codec</div>
+                <div class="file-info-value" id="file-info-codec">—</div>
+              </div>
+              <div>
+                <div class="file-info-label">Resolution</div>
+                <div class="file-info-value" id="file-info-resolution">—</div>
+              </div>
+              <div>
+                <div class="file-info-label">Duration</div>
+                <div class="file-info-value" id="file-info-duration">—</div>
+              </div>
+              <div>
+                <div class="file-info-label">Bitrate</div>
+                <div class="file-info-value" id="file-info-bitrate">—</div>
+              </div>
+              <div>
+                <div class="file-info-label">Frame Rate</div>
+                <div class="file-info-value" id="file-info-framerate">—</div>
+              </div>
+            </div>
+            <div class="file-info-error hidden" id="file-info-error"></div>
           </div>
           <div id="server-folder-empty" class="empty-state hidden">
             <div class="empty-state-icon">📁</div>
@@ -806,34 +969,43 @@
         
         <div class="presets">
           <label class="preset-option">
-            <input type="radio" name="preset" value="low" />
-            <div class="preset-label">
-              <div>
+            <div class="preset-header">
+              <input type="radio" name="preset" value="low" />
+              <div class="preset-label">
                 <div class="preset-name">Low Quality</div>
-                <div class="preset-bitrate">8 Mbps</div>
+                <div class="preset-bitrate">Best for socials & quick previews</div>
               </div>
             </div>
-            <div class="preset-estimate" id="estimate-low"></div>
+            <div class="preset-metrics">
+              <span>Target <strong>3 Mbps</strong></span>
+              <span class="preset-estimate" id="estimate-low"></span>
+            </div>
           </label>
           <label class="preset-option">
-            <input type="radio" name="preset" value="medium" checked />
-            <div class="preset-label">
-              <div>
+            <div class="preset-header">
+              <input type="radio" name="preset" value="medium" checked />
+              <div class="preset-label">
                 <div class="preset-name">Medium Quality</div>
-                <div class="preset-bitrate">12 Mbps</div>
+                <div class="preset-bitrate">Balanced for sharing & review</div>
               </div>
             </div>
-            <div class="preset-estimate" id="estimate-medium"></div>
+            <div class="preset-metrics">
+              <span>Target <strong>8 Mbps</strong></span>
+              <span class="preset-estimate" id="estimate-medium"></span>
+            </div>
           </label>
           <label class="preset-option">
-            <input type="radio" name="preset" value="high" />
-            <div class="preset-label">
-              <div>
+            <div class="preset-header">
+              <input type="radio" name="preset" value="high" />
+              <div class="preset-label">
                 <div class="preset-name">High Quality</div>
-                <div class="preset-bitrate">20 Mbps</div>
+                <div class="preset-bitrate">Highest fidelity (archival)</div>
               </div>
             </div>
-            <div class="preset-estimate" id="estimate-high"></div>
+            <div class="preset-metrics">
+              <span>Target <strong>12 Mbps</strong></span>
+              <span class="preset-estimate" id="estimate-high"></span>
+            </div>
           </label>
         </div>
 
@@ -908,6 +1080,11 @@
       script.src = `${window.__BASE_PATH__}/socket.io/socket.io.js`;
       script.onload = () => {
         const ioClient = io({ path: `${window.__BASE_PATH__}/socket.io` });
+        const PRESET_CONFIG = {
+          low: { bitrate: 3_000_000, speedMultiplier: 0.15 },
+          medium: { bitrate: 8_000_000, speedMultiplier: 0.2 },
+          high: { bitrate: 12_000_000, speedMultiplier: 0.25 },
+        };
 
       async function loadServerFolderInfo() {
         try {
@@ -923,6 +1100,131 @@
 
       let currentSource = 'upload';
       let lastUploaded = [];
+      let uploadedFilesMetadata = []; // Store metadata for uploaded files
+      let selectedServerFileInfo = null;
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes <= 0) return '—';
+        const mb = bytes / (1024 * 1024);
+        if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
+        return `${mb.toFixed(1)} MB`;
+      }
+
+      function formatBitrate(bps) {
+        if (!Number.isFinite(bps) || bps <= 0) return '—';
+        if (bps >= 1e9) return `${(bps / 1e9).toFixed(1)} Gbps`;
+        return `${(bps / 1e6).toFixed(1)} Mbps`;
+      }
+
+      function formatDurationClock(seconds) {
+        if (!Number.isFinite(seconds) || seconds <= 0) return '—';
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = Math.floor(seconds % 60);
+        if (h > 0) {
+          return `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+        }
+        if (m > 0) {
+          return `${m}m ${String(s).padStart(2, '0')}s`;
+        }
+        return `${s}s`;
+      }
+
+      function formatTimeEstimate(seconds) {
+        if (!Number.isFinite(seconds) || seconds <= 0) return '~n/a';
+        if (seconds < 60) return `~${Math.max(1, Math.round(seconds))}s`;
+        const minutes = Math.floor(seconds / 60);
+        const remainder = Math.round(seconds % 60);
+        if (minutes < 60) {
+          return remainder ? `~${minutes}m ${remainder}s` : `~${minutes}m`;
+        }
+        const hours = Math.floor(minutes / 60);
+        const mins = minutes % 60;
+        return mins ? `~${hours}h ${mins}m` : `~${hours}h`;
+      }
+
+      function formatCodec(info) {
+        if (!info || info.error) return '—';
+        const parts = [];
+        if (info.codecLongName) {
+          parts.push(info.codecLongName);
+        } else if (info.codecName) {
+          parts.push(info.codecName.toUpperCase());
+        }
+        if (info.profile) {
+          parts.push(`(${info.profile})`);
+        }
+        return parts.length ? parts.join(' ') : '—';
+      }
+
+      function formatFrameRate(value) {
+        if (!Number.isFinite(value) || value <= 0) return '—';
+        return `${value.toFixed(2)} fps`;
+      }
+
+      function renderServerFileInfo(info) {
+        const card = document.getElementById('server-file-info');
+        const errorEl = document.getElementById('file-info-error');
+        if (!card || !errorEl) return;
+        if (!info) {
+          card.classList.add('hidden');
+          errorEl.classList.add('hidden');
+          return;
+        }
+        card.classList.remove('hidden');
+        document.getElementById('file-info-name').textContent = info.name || 'Selected file';
+        document.getElementById('file-info-path').textContent = info.path || '';
+        document.getElementById('file-info-size').textContent = info.size ? formatBytes(info.size) : '';
+        const hasError = Boolean(info.error);
+        if (hasError) {
+          errorEl.textContent = info.error;
+          errorEl.classList.remove('hidden');
+        } else {
+          errorEl.textContent = '';
+          errorEl.classList.add('hidden');
+        }
+        document.getElementById('file-info-codec').textContent = hasError ? '—' : formatCodec(info);
+        const resolution = (!hasError && info.width && info.height) ? `${info.width}×${info.height}` : '—';
+        document.getElementById('file-info-resolution').textContent = resolution;
+        document.getElementById('file-info-duration').textContent = hasError ? '—' : formatDurationClock(info.durationSeconds);
+        document.getElementById('file-info-bitrate').textContent = hasError ? '—' : formatBitrate(info.bitRate);
+        document.getElementById('file-info-framerate').textContent = hasError ? '—' : formatFrameRate(info.frameRate);
+      }
+
+      async function handleServerFileSelection(relativePath) {
+        if (!relativePath) {
+          selectedServerFileInfo = null;
+          renderServerFileInfo(null);
+          await updateEstimates(null, null);
+          return;
+        }
+        renderServerFileInfo({ name: 'Loading...', path: relativePath });
+        try {
+          const res = await fetch(`${window.__BASE_PATH__}/api/server-folder/file-info?filePath=${encodeURIComponent(relativePath)}`);
+          if (!res.ok) throw new Error(`Metadata request failed (${res.status})`);
+          const data = await res.json();
+          selectedServerFileInfo = {
+            path: data.path,
+            name: data.name,
+            size: data.size,
+            durationSeconds: data.durationSeconds,
+            bitRate: data.bitRate,
+            codecName: data.codecName,
+            codecLongName: data.codecLongName,
+            profile: data.profile,
+            width: data.width,
+            height: data.height,
+            frameRate: data.frameRate,
+          };
+          renderServerFileInfo(selectedServerFileInfo);
+          await updateEstimates(null, selectedServerFileInfo);
+        } catch (err) {
+          console.error('Failed to load file metadata:', err);
+          selectedServerFileInfo = null;
+          renderServerFileInfo({ name: 'Metadata unavailable', path: relativePath, error: err.message || 'Unknown error' });
+          await updateEstimates(null, null);
+        }
+      }
 
       // Tab switching
       document.getElementById('tab-upload').onclick = () => {
@@ -946,8 +1248,8 @@
         const sel = document.getElementById('server-files');
         const emptyState = document.getElementById('server-folder-empty');
         const refreshBtn = document.getElementById('btn-refresh-folder');
+        const previousSelection = sel.value;
         
-        // Show loading state
         refreshBtn.disabled = true;
         refreshBtn.innerHTML = '<span>⏳</span><span>Loading...</span>';
         sel.innerHTML = '<option value="">Loading files...</option>';
@@ -955,32 +1257,35 @@
         
         try {
           const res = await fetch(`${window.__BASE_PATH__}/api/server-folder`);
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-          }
+          if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
           const files = await res.json();
           sel.innerHTML = '<option value="">Select a video file...</option>';
           
-          if (files && files.length > 0) {
-            // Sort files by name for better UX
+          if (Array.isArray(files) && files.length > 0) {
             files.sort((a, b) => a.name.localeCompare(b.name));
-            
             for (const f of files) {
               const opt = document.createElement('option');
               opt.value = f.path;
               const sizeMB = (f.size / (1024 * 1024)).toFixed(1);
               opt.textContent = `${f.name} (${sizeMB} MB)`;
-              opt.title = f.path; // Show full path on hover
+              opt.title = f.path;
               sel.appendChild(opt);
             }
             emptyState.classList.add('hidden');
             console.log(`Loaded ${files.length} video file(s) from server folder`);
+            if (previousSelection && files.some(f => f.path === previousSelection)) {
+              sel.value = previousSelection;
+              await handleServerFileSelection(previousSelection);
+            } else {
+              await handleServerFileSelection('');
+            }
           } else {
             sel.innerHTML = '<option value="">No video files found</option>';
             emptyState.classList.remove('hidden');
             console.warn('No video files found in server folder');
+            await handleServerFileSelection('');
           }
-        } catch(e) {
+        } catch (e) {
           console.error('Failed to refresh server folder:', e);
           sel.innerHTML = '<option value="">Error loading files</option>';
           emptyState.classList.remove('hidden');
@@ -990,35 +1295,72 @@
           if (iconEl) iconEl.textContent = '⚠️';
           if (textEl) textEl.textContent = 'Failed to load server folder';
           if (hintEl) hintEl.textContent = e.message || 'Unknown error';
+          await handleServerFileSelection('');
         } finally {
           refreshBtn.disabled = false;
           refreshBtn.innerHTML = '<span>🔄</span><span>Refresh Folder</span>';
         }
       }
 
-      async function updateEstimates(fileSize) {
-        if (!fileSize) {
-          document.getElementById('estimate-low').textContent = '';
-          document.getElementById('estimate-medium').textContent = '';
-          document.getElementById('estimate-high').textContent = '';
+      async function updateEstimates(fileSize, metadata = null) {
+        const presetKeys = Object.keys(PRESET_CONFIG);
+        if (metadata && metadata.durationSeconds) {
+          const duration = metadata.durationSeconds;
+          const originalSize = metadata.size || fileSize || (metadata.bitRate && duration ? Math.round((metadata.bitRate * duration) / 8) : null);
+          const originalBitrate = metadata.bitRate || (originalSize && duration ? (originalSize * 8) / duration : null);
+          presetKeys.forEach((preset) => {
+            const config = PRESET_CONFIG[preset];
+            const targetBitrate = config.bitrate;
+            const estimatedBytes = Math.round((targetBitrate * duration) / 8);
+            const reductionPercent = originalSize ? Math.round((1 - (estimatedBytes / originalSize)) * 100) : null;
+            let text = `~${formatBytes(estimatedBytes)}`;
+            if (reductionPercent !== null) {
+              const direction = reductionPercent >= 0 ? 'smaller' : 'larger';
+              text += ` (${Math.abs(reductionPercent)}% ${direction})`;
+            }
+            if (originalBitrate) {
+              text += ` • ${formatBitrate(originalBitrate)} → ${formatBitrate(targetBitrate)}`;
+            }
+            const encodeSeconds = Math.max(5, Math.round(duration * config.speedMultiplier));
+            text += ` • ${formatTimeEstimate(encodeSeconds)} encode`;
+            const el = document.getElementById(`estimate-${preset}`);
+            if (el) el.textContent = text;
+          });
           return;
         }
-        for (const preset of ['low', 'medium', 'high']) {
+        if (!fileSize) {
+          presetKeys.forEach((preset) => {
+            const el = document.getElementById(`estimate-${preset}`);
+            if (el) el.textContent = '';
+          });
+          return;
+        }
+        // Try to get metadata from uploaded files if available
+        let metadataToUse = null;
+        if (uploadedFilesMetadata.length > 0 && uploadedFilesMetadata[0]) {
+          const firstMeta = uploadedFilesMetadata[0];
+          if (firstMeta.durationSeconds) {
+            metadataToUse = {
+              durationSeconds: uploadedFilesMetadata.reduce((sum, m) => sum + (m?.durationSeconds || 0), 0),
+              bitRate: uploadedFilesMetadata.filter(m => m?.bitRate).length > 0
+                ? uploadedFilesMetadata.reduce((sum, m) => sum + (m?.bitRate || 0), 0) / uploadedFilesMetadata.filter(m => m?.bitRate).length
+                : null,
+            };
+          }
+        }
+        
+        for (const preset of presetKeys) {
           try {
-            const res = await fetch(`${window.__BASE_PATH__}/api/estimate-size?originalSize=${fileSize}&preset=${preset}`);
+            let url = `${window.__BASE_PATH__}/api/estimate-size?originalSize=${fileSize}&preset=${preset}`;
+            if (metadataToUse && metadataToUse.durationSeconds && metadataToUse.bitRate) {
+              url += `&duration=${metadataToUse.durationSeconds}&bitRate=${metadataToUse.bitRate}`;
+            }
+            const res = await fetch(url);
             const data = await res.json();
             const mb = (data.estimated / 1e6).toFixed(1);
-            const timeSeconds = data.estimatedTimeSeconds || 0;
-            let timeText = '';
-            if (timeSeconds < 60) {
-              timeText = `~${timeSeconds}s`;
-            } else {
-              const minutes = Math.floor(timeSeconds / 60);
-              const seconds = timeSeconds % 60;
-              timeText = seconds > 0 ? `~${minutes}m ${seconds}s` : `~${minutes}m`;
-            }
-            document.getElementById(`estimate-${preset}`).textContent = `~${mb} MB (-${data.reduction}%) • ${timeText}`;
-          } catch(e) {
+            const timeText = formatTimeEstimate(data.estimatedTimeSeconds || 0);
+            document.getElementById(`estimate-${preset}`).textContent = `~${mb} MB (-${data.reduction}%) • ${timeText} encode`;
+          } catch (e) {
             console.error(`Failed to estimate for ${preset}:`, e);
           }
         }
@@ -1028,28 +1370,17 @@
         const files = e.target.files;
         if (files && files.length > 0) {
           const totalSize = Array.from(files).reduce((sum, f) => sum + f.size, 0);
-          await updateEstimates(totalSize);
+          // Clear previous metadata - will be populated after upload
+          uploadedFilesMetadata = [];
+          await updateEstimates(totalSize, null);
         } else {
-          await updateEstimates(null);
+          uploadedFilesMetadata = [];
+          await updateEstimates(null, null);
         }
       });
 
       document.getElementById('server-files').addEventListener('change', async (e) => {
-        const selected = e.target.value;
-        if (!selected) {
-          await updateEstimates(null);
-          return;
-        }
-        try {
-          const res = await fetch(`${window.__BASE_PATH__}/api/server-folder`);
-          const files = await res.json();
-          const file = files.find(f => f.path === selected);
-          if (file) {
-            await updateEstimates(file.size);
-          }
-        } catch(e) {
-          console.error('Failed to get file info:', e);
-        }
+        await handleServerFileSelection(e.target.value);
       });
       
       document.getElementById('btn-refresh-folder').onclick = refreshServerFolder;
@@ -1099,6 +1430,28 @@
               try {
                 const data = JSON.parse(xhr.responseText || '{}');
                 lastUploaded = data.files || [];
+                uploadedFilesMetadata = lastUploaded.map(f => f.metadata || null);
+                
+                // Update estimates with metadata if available
+                if (lastUploaded.length > 0) {
+                  const totalSize = lastUploaded.reduce((sum, f) => sum + (f.size || 0), 0);
+                  // Use metadata from first file if available, otherwise use size-based estimate
+                  const firstMetadata = uploadedFilesMetadata[0];
+                  if (firstMetadata && firstMetadata.durationSeconds) {
+                    // Aggregate metadata for multiple files
+                    const aggregatedMetadata = {
+                      durationSeconds: uploadedFilesMetadata.reduce((sum, m) => sum + (m?.durationSeconds || 0), 0),
+                      bitRate: uploadedFilesMetadata.length > 0 
+                        ? uploadedFilesMetadata.reduce((sum, m) => sum + (m?.bitRate || 0), 0) / uploadedFilesMetadata.filter(m => m?.bitRate).length
+                        : null,
+                      size: totalSize,
+                    };
+                    await updateEstimates(totalSize, aggregatedMetadata);
+                  } else {
+                    await updateEstimates(totalSize, null);
+                  }
+                }
+                
                 statusEl.textContent = `✅ Uploaded ${lastUploaded.length} file(s) successfully`;
                 speedEl.textContent = '';
                 progressBar.style.width = '100%';
@@ -1148,7 +1501,9 @@
             });
           }
           lastUploaded = [];
+          uploadedFilesMetadata = [];
           document.getElementById('file-input').value = '';
+          await updateEstimates(null, null);
         } else {
           const filePath = document.getElementById('server-files').value;
           if (!filePath) {
@@ -1161,6 +1516,7 @@
             body: JSON.stringify({ sourceType: 'server_folder', filePath, preset })
           });
           document.getElementById('server-files').value = '';
+          await handleServerFileSelection('');
         }
         loadQueue();
       };
@@ -1254,10 +1610,11 @@
             };
             
             const btnDel = document.createElement('button');
-            btnDel.textContent = '✕';
+            btnDel.textContent = '🗑 Delete';
             btnDel.className = 'btn btn-danger btn-sm';
-            btnDel.title = 'Remove';
+            btnDel.title = 'Remove from queue';
             btnDel.onclick = async () => {
+              if (!confirm(`Remove "${t.originalFilename}" from queue?`)) return;
               await fetch(`${window.__BASE_PATH__}/api/queue/${t.id}`, { method: 'DELETE' });
               loadQueue();
             };
@@ -1265,6 +1622,17 @@
             actions.appendChild(btnUp);
             actions.appendChild(btnDown);
             actions.appendChild(btnDel);
+          } else if (t.status === 'Processing') {
+            const btnCancel = document.createElement('button');
+            btnCancel.textContent = '⏹ Cancel';
+            btnCancel.className = 'btn btn-danger btn-sm';
+            btnCancel.title = 'Cancel processing';
+            btnCancel.onclick = async () => {
+              if (!confirm(`Cancel processing "${t.originalFilename}"?\n\nThis will stop the current compression task.`)) return;
+              await fetch(`${window.__BASE_PATH__}/api/queue/${t.id}`, { method: 'DELETE' });
+              loadQueue();
+            };
+            actions.appendChild(btnCancel);
           }
           
           div.appendChild(header);
@@ -1515,5 +1883,8 @@
       };
       document.head.appendChild(script);
     </script>
+  </body>
+</html>
+
   </body>
 </html>

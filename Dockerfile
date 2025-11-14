@@ -104,7 +104,12 @@ ENV PORT=3010 \
 
 RUN mkdir -p /app/uploads /app/outputs /app/server_videos /app/data
 
+# Copy entrypoint script
+COPY docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
 EXPOSE 3010
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["npm", "start"]
 
 
