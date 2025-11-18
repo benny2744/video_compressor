@@ -19,6 +19,7 @@ services:
       - LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu:/usr/local/lib
       - BASE_PATH=/compressor
       - PORT=3010
+      - MAIN_ROOT_PATH=/mnt/storage/Yungu Photos and Media
       - SERVER_FOLDER_PATH=/mnt/storage/Yungu Photos and Media/Files
       - USE_NVENC=true
       - UPLOAD_DIR=/app/uploads
@@ -37,7 +38,7 @@ services:
       - ./uploads:/app/uploads
       - ./outputs:/app/outputs
       - ./data:/app/data
-      - '/mnt/storage/Yungu Photos and Media/Files:/mnt/storage/Yungu Photos and Media/Files'
+      - '/mnt/storage/Yungu Photos and Media:/mnt/storage/Yungu Photos and Media'
       # Docker socket for Nextcloud refresh (required for docker exec commands)
       - /var/run/docker.sock:/var/run/docker.sock
     # If you prefer building locally instead of the prebuilt image, uncomment below and comment out 'image'

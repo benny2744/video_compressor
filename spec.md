@@ -103,8 +103,9 @@ A production-ready web-based video compression application that uses local serve
 - ✅ **Output Locations**:
   - Direct uploads: `/app/outputs` (mapped to `./outputs` on host)
   - Server folder files: Same directory as input file
-- ✅ **Naming Convention**: `YYYY-MM-DD_HH-MM-SS_preset.ext`
-  - Example: `2025-11-06_02-25-19_low.MP4`
+- ✅ **Naming Convention**: 
+  - Server folder files: `original_name_Xmps.ext` (e.g., `video_8mps.mp4`, `视频文件_15mps.MP4`)
+  - Uploaded files: `YYYY-MM-DD_HH-MM-SS_preset.ext` (e.g., `2025-11-06_02-25-19_low.MP4`)
 - ✅ **Output Browser**: Lists all files in output directory with download and delete options
 - ✅ **Clear Functionality**: Users can hide files from UI without deleting (uses localStorage)
 

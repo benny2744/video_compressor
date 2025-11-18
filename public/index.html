@@ -497,6 +497,200 @@
         font-weight: 600;
       }
       
+      /* File Explorer */
+      .file-explorer {
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--bg-secondary);
+        max-height: 500px;
+        overflow-y: auto;
+        margin-top: 0.75rem;
+      }
+      
+      .file-explorer-breadcrumb {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg);
+        flex-wrap: wrap;
+      }
+      
+      .breadcrumb-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--text-muted);
+        cursor: pointer;
+        padding: 0.25rem 0.5rem;
+        border-radius: var(--radius-sm);
+        transition: all 0.2s ease;
+      }
+      
+      .breadcrumb-item:hover {
+        background: var(--card-hover);
+        color: var(--text);
+      }
+      
+      .breadcrumb-separator {
+        color: var(--text-dim);
+      }
+      
+      .file-explorer-content {
+        padding: 0.75rem;
+      }
+      
+      .explorer-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem;
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        margin-bottom: 0.25rem;
+      }
+      
+      .explorer-item:hover {
+        background: var(--card-hover);
+      }
+      
+      .explorer-item.selected {
+        background: rgba(59, 130, 246, 0.15);
+        border: 1px solid var(--accent);
+      }
+      
+      .explorer-item-icon {
+        font-size: 1.25rem;
+        width: 24px;
+        text-align: center;
+      }
+      
+      .explorer-item-name {
+        flex: 1;
+        color: var(--text);
+        font-weight: 500;
+      }
+      
+      .explorer-item-size {
+        color: var(--text-muted);
+        font-size: 0.8125rem;
+      }
+      
+      .explorer-empty {
+        text-align: center;
+        padding: 2rem;
+        color: var(--text-muted);
+      }
+      
+      /* Login Modal */
+      .modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.7);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+      }
+      
+      .modal-overlay.show {
+        display: flex;
+      }
+      
+      .modal {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 2rem;
+        max-width: 400px;
+        width: 90%;
+        box-shadow: var(--shadow-lg);
+      }
+      
+      .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 1.5rem;
+      }
+      
+      .modal-title {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: var(--text);
+      }
+      
+      .modal-close {
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        font-size: 1.5rem;
+        cursor: pointer;
+        padding: 0;
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: var(--radius-sm);
+        transition: all 0.2s ease;
+      }
+      
+      .modal-close:hover {
+        background: var(--bg-secondary);
+        color: var(--text);
+      }
+      
+      .modal-body {
+        margin-bottom: 1.5rem;
+      }
+      
+      .form-group {
+        margin-bottom: 1rem;
+      }
+      
+      .form-label {
+        display: block;
+        margin-bottom: 0.5rem;
+        color: var(--text);
+        font-weight: 500;
+        font-size: 0.875rem;
+      }
+      
+      .form-input {
+        width: 100%;
+        padding: 0.75rem;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        color: var(--text);
+        font-size: 0.875rem;
+        transition: all 0.2s ease;
+      }
+      
+      .form-input:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+      }
+      
+      .form-error {
+        color: var(--error);
+        font-size: 0.8125rem;
+        margin-top: 0.5rem;
+      }
+      
+      .modal-footer {
+        display: flex;
+        gap: 0.75rem;
+        justify-content: flex-end;
+      }
+      
       /* Queue Items */
       .queue-list,
       .history-list,
@@ -708,21 +902,51 @@
       .instructions-header {
         display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: 0.75rem;
         margin-bottom: 1rem;
         font-size: 1.125rem;
         font-weight: 600;
         color: var(--text);
+        cursor: pointer;
+        user-select: none;
+      }
+      
+      .instructions-header:hover {
+        color: var(--accent);
+      }
+      
+      .instructions-toggle {
+        font-size: 1.25rem;
+        transition: transform 0.3s ease;
+        color: var(--text-muted);
+      }
+      
+      .instructions-toggle.collapsed {
+        transform: rotate(-90deg);
       }
       
       .instructions-content {
+        overflow: hidden;
+        transition: max-height 0.5s ease, opacity 0.3s ease, margin-bottom 0.3s ease;
+        max-height: 2000px;
+        opacity: 1;
+      }
+      
+      .instructions-content.collapsed {
+        max-height: 0;
+        opacity: 0;
+        margin-bottom: 0;
+      }
+      
+      .instructions-content-inner {
         display: grid;
         grid-template-columns: 1fr;
         gap: 1rem;
       }
       
       @media (min-width: 768px) {
-        .instructions-content {
+        .instructions-content-inner {
           grid-template-columns: repeat(2, 1fr);
         }
       }
@@ -817,9 +1041,18 @@
           <div class="logo-icon">🎬</div>
           <span>Video Compression</span>
         </div>
-        <div class="header-info" id="server-folder-info">
-          <span>📂</span>
-          <span id="server-folder-path-text">Loading...</span>
+        <div style="display: flex; align-items: center; gap: 1rem;">
+          <div class="header-info" id="server-folder-info">
+            <span>📂</span>
+            <span id="server-folder-path-text">Loading...</span>
+          </div>
+          <div id="auth-section">
+            <button class="btn btn-secondary btn-sm" id="btn-login" style="display: none;">🔐 Login</button>
+            <div id="user-info" style="display: none; align-items: center; gap: 0.75rem;">
+              <span style="color: var(--text-muted); font-size: 0.875rem;">👤 <span id="username-display"></span></span>
+              <button class="btn btn-secondary btn-sm" id="btn-logout">Logout</button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -827,36 +1060,52 @@
     <div class="container">
       <!-- Instructions Section -->
       <div class="instructions">
-        <div class="instructions-header">
-          <span>📖</span>
-          <span>How to Use</span>
+        <div class="instructions-header" id="instructions-toggle">
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <span>📖</span>
+            <span>How to Use</span>
+          </div>
+          <span class="instructions-toggle" id="instructions-toggle-icon">▼</span>
         </div>
-        <div class="instructions-content">
-          <div class="instruction-step">
-            <div class="instruction-step-number">1</div>
-            <div class="instruction-step-content">
-              <strong>Choose Source:</strong><br/>
-              <strong>Upload Files:</strong> Select video files (max 2GB per file), click "Upload Files" button, wait for upload to complete, then proceed to step 2.<br/>
-              <strong>Server Folder:</strong> First upload files via <a href="http://hsapp.yungu.org/nextcloud" target="_blank" style="color: var(--accent); text-decoration: underline;">hsapp.yungu.org/nextcloud</a> to the <code style="background: var(--bg); padding: 2px 6px; border-radius: 4px;">Main/Files</code> directory. Then refresh the folder here and select a file.
+        <div class="instructions-content" id="instructions-content">
+          <div class="instructions-content-inner">
+            <div class="instruction-step">
+              <div class="instruction-step-number">1</div>
+              <div class="instruction-step-content">
+                <strong>Choose Source:</strong><br/>
+                <strong>Upload Files:</strong> Select video files (max 2GB per file), click "Upload Files" button, wait for upload to complete, then proceed to step 2.<br/>
+                <strong>Server Folder:</strong> First upload files via <a href="http://hsapp.yungu.org/nextcloud" target="_blank" style="color: var(--accent); text-decoration: underline;">hsapp.yungu.org/nextcloud</a> to the <code style="background: var(--bg); padding: 2px 6px; border-radius: 4px;">Main/Files</code> directory. Then refresh the folder here and select a file.
+              </div>
             </div>
-          </div>
-          <div class="instruction-step">
-            <div class="instruction-step-number">2</div>
-            <div class="instruction-step-content">
-              <strong>Select Quality:</strong> Choose Low (3 Mbps), Medium (8 Mbps), or High (12 Mbps) quality preset. Estimated output size reduction is shown next to each option.
+            <div class="instruction-step">
+              <div class="instruction-step-number">2</div>
+              <div class="instruction-step-content">
+                <strong>Select Quality:</strong> Choose Low (3 Mbps), Medium (8 Mbps), or High (12 Mbps) quality preset. Estimated output size reduction is shown next to each option.
+              </div>
             </div>
-          </div>
-          <div class="instruction-step">
-            <div class="instruction-step-number">3</div>
-            <div class="instruction-step-content">
-              <strong>Add to Queue:</strong> Click "Add to Queue" to start compression. Tasks process one at a time in order. You can reorder or remove queued tasks.<br/>
-              <strong>💡 Tip:</strong> Processing continues on the server even if you close this page. Feel free to leave and come back later to check for completed files!
+            <div class="instruction-step">
+              <div class="instruction-step-number">3</div>
+              <div class="instruction-step-content">
+                <strong>Add to Queue:</strong> Click "Add to Queue" to start compression. Tasks process one at a time in order. You can reorder or remove queued tasks.<br/>
+                <strong>💡 Tip:</strong> Processing continues on the server even if you close this page. Feel free to leave and come back later to check for completed files!
+              </div>
             </div>
-          </div>
-          <div class="instruction-step">
-            <div class="instruction-step-number">4</div>
-            <div class="instruction-step-content">
-              <strong>Download:</strong> Once completed, download from the "Completed" section or browse "Output Files" folder for all compressed videos. Completed files remain available even after you leave the page.
+            <div class="instruction-step">
+              <div class="instruction-step-number">4</div>
+              <div class="instruction-step-content">
+                <strong>Download:</strong> Once completed, download from the "Completed" section or browse "Output Files" folder for all compressed videos. Completed files remain available even after you leave the page.
+              </div>
+            </div>
+            <div class="instruction-step" style="grid-column: 1 / -1; border-left-color: var(--accent-light);">
+              <div class="instruction-step-number">ℹ️</div>
+              <div class="instruction-step-content">
+                <strong>Nextcloud Access:</strong><br/>
+                To upload files to the server folder, access Nextcloud at <a href="http://hsapp.yungu.org/nextcloud" target="_blank" style="color: var(--accent); text-decoration: underline;">hsapp.yungu.org/nextcloud</a><br/>
+                <strong>Account:</strong> Student<br/>
+                <strong>Password:</strong> YunguSS1234<br/><br/>
+                <strong>Need More Access?</strong><br/>
+                To access more files and compression options, contact <strong>Benny</strong>.
+              </div>
             </div>
           </div>
         </div>
@@ -911,13 +1160,17 @@
             </button>
           </div>
           <div class="mb-2">
-            <label class="server-select-label" for="server-files">Select a video file</label>
-            <div class="server-select-wrapper">
-              <span class="server-select-icon">🎞️</span>
-              <select id="server-files" class="server-select">
-                <option value="">Select a video file...</option>
-              </select>
-              <span class="server-select-chevron">▾</span>
+            <label class="server-select-label">Browse Files</label>
+            <div class="file-explorer">
+              <div class="file-explorer-breadcrumb" id="breadcrumb">
+                <div class="breadcrumb-item" data-path="">
+                  <span>📂</span>
+                  <span>Root</span>
+                </div>
+              </div>
+              <div class="file-explorer-content" id="explorer-content">
+                <div class="explorer-empty">Loading...</div>
+              </div>
             </div>
           </div>
           <div id="server-file-info" class="file-info-card hidden">
@@ -1008,6 +1261,49 @@
             </div>
           </label>
         </div>
+        
+        <!-- Premium presets on separate row for logged-in users only -->
+        <div class="presets" id="premium-presets" style="display: none; margin-top: 1rem;">
+          <label class="preset-option" id="preset-15mbps">
+            <div class="preset-header">
+              <input type="radio" name="preset" value="15mbps" />
+              <div class="preset-label">
+                <div class="preset-name">15 Mbps <span style="color: var(--accent); font-size: 0.875rem;">(Premium)</span></div>
+                <div class="preset-bitrate">High quality, slower encoding</div>
+              </div>
+            </div>
+            <div class="preset-metrics">
+              <span>Target <strong>15 Mbps</strong></span>
+              <span class="preset-estimate" id="estimate-15mbps"></span>
+            </div>
+          </label>
+          <label class="preset-option" id="preset-20mbps">
+            <div class="preset-header">
+              <input type="radio" name="preset" value="20mbps" />
+              <div class="preset-label">
+                <div class="preset-name">20 Mbps <span style="color: var(--accent); font-size: 0.875rem;">(Premium)</span></div>
+                <div class="preset-bitrate">Very high quality, slower encoding</div>
+              </div>
+            </div>
+            <div class="preset-metrics">
+              <span>Target <strong>20 Mbps</strong></span>
+              <span class="preset-estimate" id="estimate-20mbps"></span>
+            </div>
+          </label>
+          <label class="preset-option" id="preset-25mbps">
+            <div class="preset-header">
+              <input type="radio" name="preset" value="25mbps" />
+              <div class="preset-label">
+                <div class="preset-name">25 Mbps <span style="color: var(--accent); font-size: 0.875rem;">(Premium)</span></div>
+                <div class="preset-bitrate">Maximum quality, slowest encoding</div>
+              </div>
+            </div>
+            <div class="preset-metrics">
+              <span>Target <strong>25 Mbps</strong></span>
+              <span class="preset-estimate" id="estimate-25mbps"></span>
+            </div>
+          </label>
+        </div>
 
         <button class="btn btn-primary" id="btn-add-queue" style="width: 100%; margin-top: 1rem;">
           <span>➕</span>
@@ -1064,9 +1360,93 @@
         </div>
       </div>
 
+      <!-- Admin Panel (only visible to admins) -->
+      <div class="card" id="admin-panel" style="display: none; margin-top: 2rem;">
+        <div class="card-header">
+          <div class="card-header-icon">👥</div>
+          <h3>User Management</h3>
+        </div>
+        
+        <div class="mb-2">
+          <button class="btn btn-primary" id="btn-add-user">
+            <span>➕</span>
+            <span>Add User</span>
+          </button>
+        </div>
+        
+        <div id="users-list" class="queue-list"></div>
+        <div id="users-empty" class="empty-state">
+          <div class="empty-state-icon">👤</div>
+          <div class="empty-state-text">No users found</div>
+        </div>
+      </div>
+
       <footer>
         💡 Tip: Use Server Folder for large files to avoid browser upload limits
       </footer>
+    </div>
+
+    <!-- Login Modal -->
+    <div class="modal-overlay" id="login-modal">
+      <div class="modal">
+        <div class="modal-header">
+          <div class="modal-title">Login</div>
+          <button class="modal-close" id="modal-close">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="login-username">Username</label>
+            <input type="text" id="login-username" class="form-input" placeholder="Enter username" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="login-password">Password</label>
+            <input type="password" id="login-password" class="form-input" placeholder="Enter password" />
+          </div>
+          <div class="form-error hidden" id="login-error"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="modal-cancel">Cancel</button>
+          <button class="btn btn-primary" id="modal-login">Login</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add/Edit User Modal -->
+    <div class="modal-overlay" id="user-modal">
+      <div class="modal" style="max-width: 500px;">
+        <div class="modal-header">
+          <div class="modal-title" id="user-modal-title">Add User</div>
+          <button class="modal-close" id="user-modal-close">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="user-username">Username</label>
+            <input type="text" id="user-username" class="form-input" placeholder="Enter username" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="user-password">Password</label>
+            <input type="password" id="user-password" class="form-input" placeholder="Enter password" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">
+              <input type="checkbox" id="user-is-admin" style="margin-right: 0.5rem;" />
+              Admin User (full access to all folders)
+            </label>
+          </div>
+          <div class="form-group" id="folder-permissions-group">
+            <label class="form-label">Folder Permissions</label>
+            <div id="folder-checkboxes" style="max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.75rem; background: var(--bg-secondary);"></div>
+            <div style="margin-top: 0.5rem; font-size: 0.8125rem; color: var(--text-muted);">
+              Select folders this user can access. Normal users default to "Files" folder only.
+            </div>
+          </div>
+          <div class="form-error hidden" id="user-error"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="user-modal-cancel">Cancel</button>
+          <button class="btn btn-primary" id="user-modal-save">Save</button>
+        </div>
+      </div>
     </div>
 
     <script>
@@ -1084,15 +1464,20 @@
           low: { bitrate: 3_000_000, speedMultiplier: 0.15 },
           medium: { bitrate: 8_000_000, speedMultiplier: 0.2 },
           high: { bitrate: 12_000_000, speedMultiplier: 0.25 },
+          '15mbps': { bitrate: 15_000_000, speedMultiplier: 0.35 },
+          '20mbps': { bitrate: 20_000_000, speedMultiplier: 0.4 },
+          '25mbps': { bitrate: 25_000_000, speedMultiplier: 0.45 },
         };
 
       async function loadServerFolderInfo() {
         try {
           const res = await fetch(`${window.__BASE_PATH__}/api/server-folder-info`);
           const info = await res.json();
-          const pathText = info.exists ? `✓ Main/Files (Nextcloud Drive)` : `✗ Main/Files (Nextcloud Drive) - not found`;
+          const pathText = info.exists 
+            ? `✓ Main Directory (${info.folderCount || 0} folders, ${info.fileCount || 0} files)` 
+            : `✗ Main Directory - not found`;
           document.getElementById('server-folder-path-text').textContent = pathText;
-          document.getElementById('server-folder-path-display').textContent = 'Main/Files (Nextcloud Drive)';
+          document.getElementById('server-folder-path-display').textContent = info.rootPath || 'Main Directory';
         } catch(e) {
           console.error('Failed to load server folder info:', e);
         }
@@ -1102,6 +1487,10 @@
       let lastUploaded = [];
       let uploadedFilesMetadata = []; // Store metadata for uploaded files
       let selectedServerFileInfo = null;
+      let currentUser = null;
+      let sessionId = localStorage.getItem('sessionId') || null;
+      let currentExplorerPath = '';
+      let selectedFilePath = null;
 
       function formatBytes(bytes) {
         if (!Number.isFinite(bytes) || bytes <= 0) return '—';
@@ -1200,7 +1589,9 @@
         }
         renderServerFileInfo({ name: 'Loading...', path: relativePath });
         try {
-          const res = await fetch(`${window.__BASE_PATH__}/api/server-folder/file-info?filePath=${encodeURIComponent(relativePath)}`);
+          const res = await fetch(`${window.__BASE_PATH__}/api/server-folder/file-info?filePath=${encodeURIComponent(relativePath)}`, {
+            headers: getAuthHeaders()
+          });
           if (!res.ok) throw new Error(`Metadata request failed (${res.status})`);
           const data = await res.json();
           selectedServerFileInfo = {
@@ -1241,75 +1632,520 @@
         document.getElementById('tab-upload').classList.remove('active');
         document.getElementById('server-pane').classList.remove('hidden');
         document.getElementById('upload-pane').classList.add('hidden');
-        refreshServerFolder();
+        // Guest users can browse Files folder, logged-in users can browse based on permissions
+        browseDirectory(currentExplorerPath || '');
       };
 
-      async function refreshServerFolder() {
-        const sel = document.getElementById('server-files');
-        const emptyState = document.getElementById('server-folder-empty');
-        const refreshBtn = document.getElementById('btn-refresh-folder');
-        const previousSelection = sel.value;
-        
-        refreshBtn.disabled = true;
-        refreshBtn.innerHTML = '<span>⏳</span><span>Loading...</span>';
-        sel.innerHTML = '<option value="">Loading files...</option>';
-        emptyState.classList.add('hidden');
-        
+      // Authentication functions
+      function getAuthHeaders() {
+        const headers = {};
+        if (sessionId) {
+          headers['x-session-id'] = sessionId;
+        }
+        return headers;
+      }
+
+      async function checkAuth() {
         try {
-          const res = await fetch(`${window.__BASE_PATH__}/api/server-folder`);
-          if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-          const files = await res.json();
-          sel.innerHTML = '<option value="">Select a video file...</option>';
-          
-          if (Array.isArray(files) && files.length > 0) {
-            files.sort((a, b) => a.name.localeCompare(b.name));
-            for (const f of files) {
-              const opt = document.createElement('option');
-              opt.value = f.path;
-              const sizeMB = (f.size / (1024 * 1024)).toFixed(1);
-              opt.textContent = `${f.name} (${sizeMB} MB)`;
-              opt.title = f.path;
-              sel.appendChild(opt);
-            }
-            emptyState.classList.add('hidden');
-            console.log(`Loaded ${files.length} video file(s) from server folder`);
-            if (previousSelection && files.some(f => f.path === previousSelection)) {
-              sel.value = previousSelection;
-              await handleServerFileSelection(previousSelection);
-            } else {
-              await handleServerFileSelection('');
-            }
+          const res = await fetch(`${window.__BASE_PATH__}/api/auth/me`, {
+            headers: getAuthHeaders()
+          });
+          const data = await res.json();
+          if (data.user) {
+            currentUser = data.user;
+            updateAuthUI();
+            return true;
           } else {
-            sel.innerHTML = '<option value="">No video files found</option>';
-            emptyState.classList.remove('hidden');
-            console.warn('No video files found in server folder');
-            await handleServerFileSelection('');
+            currentUser = null;
+            sessionId = null;
+            localStorage.removeItem('sessionId');
+            updateAuthUI();
+            return false;
           }
         } catch (e) {
-          console.error('Failed to refresh server folder:', e);
-          sel.innerHTML = '<option value="">Error loading files</option>';
-          emptyState.classList.remove('hidden');
-          const iconEl = emptyState.querySelector('.empty-state-icon');
-          const textEl = emptyState.querySelector('.empty-state-text');
-          const hintEl = emptyState.querySelector('.empty-state-hint');
-          if (iconEl) iconEl.textContent = '⚠️';
-          if (textEl) textEl.textContent = 'Failed to load server folder';
-          if (hintEl) hintEl.textContent = e.message || 'Unknown error';
-          await handleServerFileSelection('');
-        } finally {
-          refreshBtn.disabled = false;
-          refreshBtn.innerHTML = '<span>🔄</span><span>Refresh Folder</span>';
+          console.error('Auth check failed:', e);
+          currentUser = null;
+          sessionId = null;
+          localStorage.removeItem('sessionId');
+          updateAuthUI();
+          return false;
         }
+      }
+
+      function updateAuthUI() {
+        const loginBtn = document.getElementById('btn-login');
+        const userInfo = document.getElementById('user-info');
+        const usernameDisplay = document.getElementById('username-display');
+        const adminPanel = document.getElementById('admin-panel');
+        
+        // Show/hide premium presets container based on login status
+        const premiumPresetsContainer = document.getElementById('premium-presets');
+        if (premiumPresetsContainer) {
+          premiumPresetsContainer.style.display = currentUser ? 'flex' : 'none';
+        }
+        
+        if (currentUser) {
+          loginBtn.style.display = 'none';
+          userInfo.style.display = 'flex';
+          usernameDisplay.textContent = currentUser.username;
+          
+          // Show admin panel if user is admin
+          if (currentUser.isAdmin) {
+            adminPanel.style.display = 'block';
+            loadUsers();
+            loadFolders();
+          } else {
+            adminPanel.style.display = 'none';
+          }
+        } else {
+          loginBtn.style.display = 'block';
+          userInfo.style.display = 'none';
+          adminPanel.style.display = 'none';
+          
+          // Uncheck premium presets if logged out
+          const premiumRadios = document.querySelectorAll('#premium-presets input[type="radio"]');
+          premiumRadios.forEach(radio => {
+            if (radio.checked) {
+              document.querySelector('input[name="preset"][value="medium"]').checked = true;
+            }
+          });
+        }
+      }
+      
+      let availableFolders = [];
+      let editingUserId = null;
+      
+      async function loadFolders() {
+        try {
+          const res = await fetch(`${window.__BASE_PATH__}/api/folders`, {
+            headers: getAuthHeaders()
+          });
+          if (res.ok) {
+            availableFolders = await res.json();
+          }
+        } catch (e) {
+          console.error('Failed to load folders:', e);
+        }
+      }
+      
+      async function loadUsers() {
+        try {
+          const res = await fetch(`${window.__BASE_PATH__}/api/users`, {
+            headers: getAuthHeaders()
+          });
+          if (!res.ok) return;
+          const users = await res.json();
+          renderUsers(users);
+        } catch (e) {
+          console.error('Failed to load users:', e);
+        }
+      }
+      
+      function renderUsers(users) {
+        const container = document.getElementById('users-list');
+        const emptyState = document.getElementById('users-empty');
+        container.innerHTML = '';
+        
+        if (!users || users.length === 0) {
+          emptyState.classList.remove('hidden');
+          return;
+        }
+        
+        emptyState.classList.add('hidden');
+        
+        users.forEach(user => {
+          const div = document.createElement('div');
+          div.className = 'queue-item';
+          
+          const header = document.createElement('div');
+          header.className = 'queue-item-header';
+          
+          const titleDiv = document.createElement('div');
+          titleDiv.className = 'queue-item-title';
+          
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'queue-item-name';
+          nameSpan.textContent = user.username;
+          
+          if (user.isAdmin) {
+            const adminBadge = document.createElement('span');
+            adminBadge.className = 'status-badge Completed';
+            adminBadge.textContent = 'Admin';
+            titleDiv.appendChild(adminBadge);
+          }
+          
+          const foldersSpan = document.createElement('span');
+          foldersSpan.className = 'queue-item-size';
+          const folders = user.allowedFolders || ['Files'];
+          if (folders.includes('*')) {
+            foldersSpan.textContent = 'All folders';
+          } else {
+            foldersSpan.textContent = `Folders: ${folders.join(', ')}`;
+          }
+          
+          titleDiv.appendChild(nameSpan);
+          titleDiv.appendChild(foldersSpan);
+          header.appendChild(titleDiv);
+          
+          const actions = document.createElement('div');
+          actions.className = 'queue-item-actions';
+          
+          const btnEdit = document.createElement('button');
+          btnEdit.textContent = '✏️ Edit';
+          btnEdit.className = 'btn btn-secondary btn-sm';
+          btnEdit.onclick = () => editUser(user);
+          
+          const btnDel = document.createElement('button');
+          btnDel.textContent = '🗑 Delete';
+          btnDel.className = 'btn btn-danger btn-sm';
+          btnDel.onclick = async () => {
+            if (!confirm(`Delete user "${user.username}"?`)) return;
+            try {
+              const res = await fetch(`${window.__BASE_PATH__}/api/users/${user.id}`, {
+                method: 'DELETE',
+                headers: getAuthHeaders()
+              });
+              if (res.ok) {
+                loadUsers();
+              } else {
+                alert('Failed to delete user');
+              }
+            } catch (e) {
+              alert('Error deleting user');
+            }
+          };
+          
+          actions.appendChild(btnEdit);
+          if (user.id !== currentUser.id) {
+            actions.appendChild(btnDel);
+          }
+          
+          div.appendChild(header);
+          div.appendChild(actions);
+          container.appendChild(div);
+        });
+      }
+      
+      function showUserModal(user = null) {
+        editingUserId = user ? user.id : null;
+        document.getElementById('user-modal-title').textContent = user ? 'Edit User' : 'Add User';
+        document.getElementById('user-username').value = user ? user.username : '';
+        document.getElementById('user-username').disabled = !!user;
+        document.getElementById('user-password').value = '';
+        document.getElementById('user-password').required = !user;
+        document.getElementById('user-is-admin').checked = user ? user.isAdmin : false;
+        
+        // Render folder checkboxes
+        const checkboxesEl = document.getElementById('folder-checkboxes');
+        checkboxesEl.innerHTML = '';
+        const userFolders = user ? (user.allowedFolders || ['Files']) : ['Files'];
+        
+        availableFolders.forEach(folder => {
+          const label = document.createElement('label');
+          label.style.display = 'flex';
+          label.style.alignItems = 'center';
+          label.style.gap = '0.5rem';
+          label.style.marginBottom = '0.5rem';
+          label.style.cursor = 'pointer';
+          
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.value = folder.name;
+          checkbox.checked = userFolders.includes(folder.name) || userFolders.includes('*');
+          checkbox.disabled = document.getElementById('user-is-admin').checked;
+          
+          const text = document.createElement('span');
+          text.textContent = folder.name;
+          
+          label.appendChild(checkbox);
+          label.appendChild(text);
+          checkboxesEl.appendChild(label);
+        });
+        
+        // Update folder permissions visibility based on admin checkbox
+        document.getElementById('user-is-admin').onchange = (e) => {
+          document.getElementById('folder-permissions-group').style.display = e.target.checked ? 'none' : 'block';
+        };
+        document.getElementById('folder-permissions-group').style.display = 
+          document.getElementById('user-is-admin').checked ? 'none' : 'block';
+        
+        document.getElementById('user-modal').classList.add('show');
+        document.getElementById('user-error').classList.add('hidden');
+      }
+      
+      function hideUserModal() {
+        document.getElementById('user-modal').classList.remove('show');
+        editingUserId = null;
+      }
+      
+      async function saveUser() {
+        const username = document.getElementById('user-username').value.trim();
+        const password = document.getElementById('user-password').value;
+        const isAdmin = document.getElementById('user-is-admin').checked;
+        const errorEl = document.getElementById('user-error');
+        
+        if (!username) {
+          errorEl.textContent = 'Username is required';
+          errorEl.classList.remove('hidden');
+          return;
+        }
+        
+        if (!editingUserId && !password) {
+          errorEl.textContent = 'Password is required for new users';
+          errorEl.classList.remove('hidden');
+          return;
+        }
+        
+        const checkboxes = document.querySelectorAll('#folder-checkboxes input[type="checkbox"]:checked');
+        const allowedFolders = isAdmin ? ['*'] : Array.from(checkboxes).map(cb => cb.value);
+        
+        if (!isAdmin && allowedFolders.length === 0) {
+          errorEl.textContent = 'Select at least one folder for normal users';
+          errorEl.classList.remove('hidden');
+          return;
+        }
+        
+        errorEl.classList.add('hidden');
+        
+        try {
+          let res;
+          if (editingUserId) {
+            // Update user permissions
+            res = await fetch(`${window.__BASE_PATH__}/api/users/${editingUserId}/permissions`, {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                ...getAuthHeaders()
+              },
+              body: JSON.stringify({ allowedFolders })
+            });
+          } else {
+            // Create new user
+            res = await fetch(`${window.__BASE_PATH__}/api/users`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...getAuthHeaders()
+              },
+              body: JSON.stringify({ username, password, isAdmin, allowedFolders })
+            });
+          }
+          
+          if (res.ok) {
+            hideUserModal();
+            loadUsers();
+          } else {
+            const data = await res.json();
+            errorEl.textContent = data.error || 'Failed to save user';
+            errorEl.classList.remove('hidden');
+          }
+        } catch (e) {
+          errorEl.textContent = 'Network error';
+          errorEl.classList.remove('hidden');
+        }
+      }
+      
+      function editUser(user) {
+        showUserModal(user);
+      }
+
+      async function login(username, password) {
+        try {
+          const res = await fetch(`${window.__BASE_PATH__}/api/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+          });
+          const data = await res.json();
+          if (res.ok && data.sessionId) {
+            sessionId = data.sessionId;
+            currentUser = data.user;
+            localStorage.setItem('sessionId', sessionId);
+            updateAuthUI();
+            hideLoginModal();
+            // Refresh explorer if on server tab
+            if (currentSource === 'server_folder') {
+              browseDirectory(currentExplorerPath);
+            }
+            return { success: true };
+          } else {
+            return { success: false, error: data.error || 'Login failed' };
+          }
+        } catch (e) {
+          return { success: false, error: e.message || 'Network error' };
+        }
+      }
+
+      async function logout() {
+        try {
+          await fetch(`${window.__BASE_PATH__}/api/auth/logout`, {
+            method: 'POST',
+            headers: getAuthHeaders()
+          });
+        } catch (e) {
+          console.error('Logout error:', e);
+        }
+        sessionId = null;
+        currentUser = null;
+        localStorage.removeItem('sessionId');
+        updateAuthUI();
+        // Refresh explorer if on server tab
+        if (currentSource === 'server_folder') {
+          browseDirectory('');
+        }
+      }
+
+      function showLoginModal() {
+        document.getElementById('login-modal').classList.add('show');
+        document.getElementById('login-username').focus();
+      }
+
+      function hideLoginModal() {
+        document.getElementById('login-modal').classList.remove('show');
+        document.getElementById('login-username').value = '';
+        document.getElementById('login-password').value = '';
+        document.getElementById('login-error').classList.add('hidden');
+      }
+
+      // File explorer functions
+      async function browseDirectory(dirPath) {
+        currentExplorerPath = dirPath || '';
+        const contentEl = document.getElementById('explorer-content');
+        const breadcrumbEl = document.getElementById('breadcrumb');
+        
+        contentEl.innerHTML = '<div class="explorer-empty">Loading...</div>';
+        
+        try {
+          const url = `${window.__BASE_PATH__}/api/server-folder/browse${dirPath ? '?dir=' + encodeURIComponent(dirPath) : ''}`;
+          const res = await fetch(url, {
+            headers: getAuthHeaders()
+          });
+          
+          if (res.status === 401) {
+            // Non-logged-in users can still browse Files folder
+            // Only show login prompt if trying to access other folders
+            if (dirPath && dirPath !== 'Files' && !dirPath.startsWith('Files/')) {
+              const loginBtn = document.createElement('button');
+              loginBtn.className = 'btn btn-primary btn-sm';
+              loginBtn.style.marginTop = '1rem';
+              loginBtn.textContent = 'Login';
+              loginBtn.onclick = showLoginModal;
+              contentEl.innerHTML = '<div class="explorer-empty">🔒 Authentication required to browse this folder<br/>Please login to continue</div>';
+              contentEl.appendChild(loginBtn);
+              return;
+            }
+          }
+          
+          if (res.status === 403) {
+            contentEl.innerHTML = '<div class="explorer-empty">🚫 Access denied to this folder<br/>You do not have permission to access this location</div>';
+            return;
+          }
+          
+          if (!res.ok) {
+            // If 401/403 and at root, try to show Files folder for guests
+            if ((res.status === 401 || res.status === 403) && !dirPath) {
+              // For guests, automatically navigate to Files folder
+              return browseDirectory('Files');
+            }
+            throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+          }
+          
+          const data = await res.json();
+          
+          // Update breadcrumb
+          const pathParts = dirPath ? dirPath.split('/').filter(Boolean) : [];
+          breadcrumbEl.innerHTML = '';
+          const rootItem = document.createElement('div');
+          rootItem.className = 'breadcrumb-item';
+          rootItem.setAttribute('data-path', '');
+          rootItem.innerHTML = '<span>📂</span><span>Main</span>';
+          rootItem.onclick = () => browseDirectory('');
+          breadcrumbEl.appendChild(rootItem);
+          
+          pathParts.forEach((part, idx) => {
+            const sep = document.createElement('span');
+            sep.className = 'breadcrumb-separator';
+            sep.textContent = ' / ';
+            breadcrumbEl.appendChild(sep);
+            
+            const item = document.createElement('div');
+            item.className = 'breadcrumb-item';
+            const itemPath = pathParts.slice(0, idx + 1).join('/');
+            item.setAttribute('data-path', itemPath);
+            item.innerHTML = `<span>📂</span><span>${part}</span>`;
+            item.onclick = () => browseDirectory(itemPath);
+            breadcrumbEl.appendChild(item);
+          });
+          
+          // Render content
+          contentEl.innerHTML = '';
+          
+          if (data.directories.length === 0 && data.files.length === 0) {
+            contentEl.innerHTML = '<div class="explorer-empty">This folder is empty</div>';
+            return;
+          }
+          
+          // Render directories
+          data.directories.forEach(dir => {
+            const item = document.createElement('div');
+            item.className = 'explorer-item';
+            item.innerHTML = `
+              <div class="explorer-item-icon">📁</div>
+              <div class="explorer-item-name">${dir.name}</div>
+            `;
+            item.onclick = () => browseDirectory(dir.path);
+            contentEl.appendChild(item);
+          });
+          
+          // Render files
+          data.files.forEach(file => {
+            const item = document.createElement('div');
+            item.className = 'explorer-item';
+            if (selectedFilePath === file.path) {
+              item.classList.add('selected');
+            }
+            item.innerHTML = `
+              <div class="explorer-item-icon">🎬</div>
+              <div class="explorer-item-name">${file.name}</div>
+              <div class="explorer-item-size">${formatBytes(file.size)}</div>
+            `;
+            item.onclick = () => {
+              // Remove previous selection
+              document.querySelectorAll('.explorer-item.selected').forEach(el => {
+                el.classList.remove('selected');
+              });
+              item.classList.add('selected');
+              selectedFilePath = file.path;
+              handleServerFileSelection(file.path);
+            };
+            contentEl.appendChild(item);
+          });
+        } catch (e) {
+          console.error('Failed to browse directory:', e);
+          contentEl.innerHTML = `<div class="explorer-empty">Error: ${e.message}</div>`;
+        }
+      }
+
+      async function refreshServerFolder() {
+        const refreshBtn = document.getElementById('btn-refresh-folder');
+        refreshBtn.disabled = true;
+        refreshBtn.innerHTML = '<span>⏳</span><span>Loading...</span>';
+        await browseDirectory(currentExplorerPath);
+        refreshBtn.disabled = false;
+        refreshBtn.innerHTML = '<span>🔄</span><span>Refresh Folder</span>';
       }
 
       async function updateEstimates(fileSize, metadata = null) {
         const presetKeys = Object.keys(PRESET_CONFIG);
+        const visiblePresets = currentUser ? presetKeys : presetKeys.filter(p => !['15mbps', '20mbps', '25mbps'].includes(p));
+        
         if (metadata && metadata.durationSeconds) {
           const duration = metadata.durationSeconds;
           const originalSize = metadata.size || fileSize || (metadata.bitRate && duration ? Math.round((metadata.bitRate * duration) / 8) : null);
           const originalBitrate = metadata.bitRate || (originalSize && duration ? (originalSize * 8) / duration : null);
-          presetKeys.forEach((preset) => {
+          visiblePresets.forEach((preset) => {
             const config = PRESET_CONFIG[preset];
+            if (!config) return;
             const targetBitrate = config.bitrate;
             const estimatedBytes = Math.round((targetBitrate * duration) / 8);
             const reductionPercent = originalSize ? Math.round((1 - (estimatedBytes / originalSize)) * 100) : null;
@@ -1349,17 +2185,20 @@
           }
         }
         
-        for (const preset of presetKeys) {
+        for (const preset of visiblePresets) {
           try {
             let url = `${window.__BASE_PATH__}/api/estimate-size?originalSize=${fileSize}&preset=${preset}`;
             if (metadataToUse && metadataToUse.durationSeconds && metadataToUse.bitRate) {
               url += `&duration=${metadataToUse.durationSeconds}&bitRate=${metadataToUse.bitRate}`;
             }
-            const res = await fetch(url);
+            const res = await fetch(url, {
+              headers: getAuthHeaders()
+            });
             const data = await res.json();
             const mb = (data.estimated / 1e6).toFixed(1);
             const timeText = formatTimeEstimate(data.estimatedTimeSeconds || 0);
-            document.getElementById(`estimate-${preset}`).textContent = `~${mb} MB (-${data.reduction}%) • ${timeText} encode`;
+            const el = document.getElementById(`estimate-${preset}`);
+            if (el) el.textContent = `~${mb} MB (-${data.reduction}%) • ${timeText} encode`;
           } catch (e) {
             console.error(`Failed to estimate for ${preset}:`, e);
           }
@@ -1379,11 +2218,44 @@
         }
       });
 
-      document.getElementById('server-files').addEventListener('change', async (e) => {
-        await handleServerFileSelection(e.target.value);
+      document.getElementById('btn-refresh-folder').onclick = refreshServerFolder;
+      
+      // Authentication UI handlers
+      document.getElementById('btn-login').onclick = showLoginModal;
+      document.getElementById('btn-logout').onclick = logout;
+      document.getElementById('modal-close').onclick = hideLoginModal;
+      document.getElementById('modal-cancel').onclick = hideLoginModal;
+      document.getElementById('modal-login').onclick = async () => {
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value;
+        const errorEl = document.getElementById('login-error');
+        
+        if (!username || !password) {
+          errorEl.textContent = 'Please enter username and password';
+          errorEl.classList.remove('hidden');
+          return;
+        }
+        
+        errorEl.classList.add('hidden');
+        const result = await login(username, password);
+        if (!result.success) {
+          errorEl.textContent = result.error || 'Login failed';
+          errorEl.classList.remove('hidden');
+        }
+      };
+      
+      // Allow Enter key to submit login
+      document.getElementById('login-password').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          document.getElementById('modal-login').click();
+        }
       });
       
-      document.getElementById('btn-refresh-folder').onclick = refreshServerFolder;
+      // Admin UI handlers
+      document.getElementById('btn-add-user').onclick = () => showUserModal();
+      document.getElementById('user-modal-close').onclick = hideUserModal;
+      document.getElementById('user-modal-cancel').onclick = hideUserModal;
+      document.getElementById('user-modal-save').onclick = saveUser;
 
       // Upload handler
       document.getElementById('btn-upload').onclick = async () => {
@@ -1505,17 +2377,22 @@
           document.getElementById('file-input').value = '';
           await updateEstimates(null, null);
         } else {
-          const filePath = document.getElementById('server-files').value;
-          if (!filePath) {
+          if (!selectedFilePath) {
             alert('Please select a server file');
             return;
           }
           await fetch(`${window.__BASE_PATH__}/api/queue`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sourceType: 'server_folder', filePath, preset })
+            headers: { 
+              'Content-Type': 'application/json',
+              ...getAuthHeaders()
+            },
+            body: JSON.stringify({ sourceType: 'server_folder', filePath: selectedFilePath, preset })
           });
-          document.getElementById('server-files').value = '';
+          selectedFilePath = null;
+          document.querySelectorAll('.explorer-item.selected').forEach(el => {
+            el.classList.remove('selected');
+          });
           await handleServerFileSelection('');
         }
         loadQueue();
@@ -1876,10 +2753,35 @@
       
       document.getElementById('btn-refresh-outputs').onclick = refreshOutputs;
       
+      // Instructions toggle
+      let instructionsCollapsed = localStorage.getItem('instructionsCollapsed') === 'true';
+      const instructionsContent = document.getElementById('instructions-content');
+      const instructionsToggleIcon = document.getElementById('instructions-toggle-icon');
+      
+      function updateInstructionsVisibility() {
+        if (instructionsCollapsed) {
+          instructionsContent.classList.add('collapsed');
+          instructionsToggleIcon.classList.add('collapsed');
+        } else {
+          instructionsContent.classList.remove('collapsed');
+          instructionsToggleIcon.classList.remove('collapsed');
+        }
+      }
+      
+      document.getElementById('instructions-toggle').onclick = () => {
+        instructionsCollapsed = !instructionsCollapsed;
+        localStorage.setItem('instructionsCollapsed', instructionsCollapsed.toString());
+        updateInstructionsVisibility();
+      };
+      
+      updateInstructionsVisibility();
+      
       // Initialize
-      loadQueue();
-      loadServerFolderInfo();
-      refreshOutputs();
+      checkAuth().then(() => {
+        loadQueue();
+        loadServerFolderInfo();
+        refreshOutputs();
+      });
       };
       document.head.appendChild(script);
     </script>

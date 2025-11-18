@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 import { spawn } from 'child_process';
 import mime from 'mime-types';
+import crypto from 'crypto';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,12 +20,15 @@ const PORT = process.env.PORT || 3010;
 const BASE_PATH = process.env.BASE_PATH || '/compressor';
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
 const OUTPUT_DIR = process.env.OUTPUT_DIR || path.join(__dirname, '..', 'outputs');
-const SERVER_FOLDER_PATH = process.env.SERVER_FOLDER_PATH || '/mnt/storage/Yungu Photos and Media/Files';
+// Root directory - all content under this path is accessible
+const MAIN_ROOT_PATH = process.env.MAIN_ROOT_PATH || '/mnt/storage/Yungu Photos and Media';
+// Legacy: SERVER_FOLDER_PATH kept for backward compatibility but not used for browsing
+const SERVER_FOLDER_PATH = process.env.SERVER_FOLDER_PATH || path.join(MAIN_ROOT_PATH, 'Files');
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
 const NEXTCLOUD_REFRESH_CMD = process.env.NEXTCLOUD_REFRESH_CMD || ''; // e.g., "docker exec nextcloud php occ files:scan" or "/path/to/occ files:scan"
 
 // Ensure directories exist
-for (const dir of [UPLOAD_DIR, OUTPUT_DIR, SERVER_FOLDER_PATH]) {
+for (const dir of [UPLOAD_DIR, OUTPUT_DIR, MAIN_ROOT_PATH]) {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 }
 
@@ -33,6 +37,8 @@ const DATA_DIR = path.join(__dirname, '..', 'data');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 const QUEUE_FILE = path.join(DATA_DIR, 'queue.json');
 const HISTORY_FILE = path.join(DATA_DIR, 'history.json');
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
+const SESSIONS_FILE = path.join(DATA_DIR, 'sessions.json');
 
 function readJson(file, fallback) {
   try {
@@ -48,10 +54,154 @@ function writeJson(file, data) {
 
 let queue = readJson(QUEUE_FILE, []);
 let history = readJson(HISTORY_FILE, []);
+let users = readJson(USERS_FILE, []);
+let sessions = readJson(SESSIONS_FILE, {});
 
 function persist() {
   writeJson(QUEUE_FILE, queue);
   writeJson(HISTORY_FILE, history);
+  writeJson(USERS_FILE, users);
+  writeJson(SESSIONS_FILE, sessions);
+}
+
+// Initialize default admin user if no users exist
+if (users.length === 0) {
+  const defaultPassword = process.env.DEFAULT_ADMIN_PASSWORD || 'admin123';
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.pbkdf2Sync(defaultPassword, salt, 10000, 64, 'sha512').toString('hex');
+  users.push({
+    id: uuidv4(),
+    username: 'admin',
+    passwordHash: hash,
+    salt: salt,
+    createdAt: Date.now(),
+    isAdmin: true,
+    allowedFolders: ['*'] // Admin can access all folders
+  });
+  persist();
+  console.log('Created default admin user: username=admin, password=' + defaultPassword);
+}
+
+// Helper function to check if user can access a folder
+function canAccessFolder(user, folderPath) {
+  if (!user) return false; // Must be logged in
+  
+  // Admins can access everything
+  if (user.isAdmin) return true;
+  
+  // Normalize folder path relative to MAIN_ROOT_PATH
+  const normalizedPath = path.normalize(folderPath).replace(/\\/g, '/');
+  const relativeToMain = normalizedPath.startsWith(MAIN_ROOT_PATH) 
+    ? normalizedPath.slice(MAIN_ROOT_PATH.length).replace(/^\/+/, '')
+    : normalizedPath;
+  
+  // Get allowed folders (default to ['Files'] for normal users)
+  const allowedFolders = user.allowedFolders || ['Files'];
+  
+  // Check if user has access to all folders
+  if (allowedFolders.includes('*')) return true;
+  
+  // At root level (empty relative path), show all folders user has access to
+  if (relativeToMain === '') {
+    return true; // Allow seeing root, filtering happens at display level
+  }
+  
+  // Extract first folder name from path
+  const firstFolder = relativeToMain.split('/')[0];
+  
+  // Check if path is under Main/Files (default access for normal users)
+  if (firstFolder === 'Files' || relativeToMain.startsWith('Files/')) {
+    return true;
+  }
+  
+  // Check if user has explicit permission for this folder
+  for (const allowedFolder of allowedFolders) {
+    const normalizedAllowed = allowedFolder.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (firstFolder === normalizedAllowed || relativeToMain === normalizedAllowed || relativeToMain.startsWith(normalizedAllowed + '/')) {
+      return true;
+    }
+  }
+  
+  return false;
+}
+
+// Helper function to get relative path from MAIN_ROOT_PATH
+function getRelativePathFromMain(absolutePath) {
+  const normalized = path.normalize(absolutePath);
+  if (normalized.startsWith(MAIN_ROOT_PATH)) {
+    return normalized.slice(MAIN_ROOT_PATH.length).replace(/^\/+/, '').replace(/\\/g, '/');
+  }
+  return null;
+}
+
+// Session management
+function createSession(userId) {
+  const sessionId = uuidv4();
+  sessions[sessionId] = {
+    userId,
+    createdAt: Date.now(),
+    expiresAt: Date.now() + (7 * 24 * 60 * 60 * 1000) // 7 days
+  };
+  persist();
+  return sessionId;
+}
+
+function getSession(sessionId) {
+  const session = sessions[sessionId];
+  if (!session) return null;
+  if (Date.now() > session.expiresAt) {
+    delete sessions[sessionId];
+    persist();
+    return null;
+  }
+  return session;
+}
+
+function deleteSession(sessionId) {
+  if (sessions[sessionId]) {
+    delete sessions[sessionId];
+    persist();
+  }
+}
+
+// Cleanup expired sessions periodically
+setInterval(() => {
+  const now = Date.now();
+  let changed = false;
+  for (const [sessionId, session] of Object.entries(sessions)) {
+    if (now > session.expiresAt) {
+      delete sessions[sessionId];
+      changed = true;
+    }
+  }
+  if (changed) persist();
+}, 60 * 60 * 1000); // Every hour
+
+// Authentication middleware
+function requireAuth(req, res, next) {
+  const sessionId = req.headers['x-session-id'] || req.cookies?.sessionId;
+  if (!sessionId) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  const session = getSession(sessionId);
+  if (!session) {
+    return res.status(401).json({ error: 'Invalid or expired session' });
+  }
+  req.userId = session.userId;
+  req.user = users.find(u => u.id === session.userId);
+  next();
+}
+
+function optionalAuth(req, res, next) {
+  const sessionId = req.headers['x-session-id'] || req.cookies?.sessionId;
+  if (sessionId) {
+    const session = getSession(sessionId);
+    if (session) {
+      req.userId = session.userId;
+      req.user = users.find(u => u.id === session.userId);
+    }
+  }
+  next();
 }
 
 // Express app and HTTP server
@@ -65,7 +215,7 @@ const io = new SocketIOServer(server, {
 // Middleware
 app.set('trust proxy', true); // Trust proxy headers from nginx
 app.use(express.json({ limit: '10mb' }));
-app.use(cors(ALLOWED_ORIGINS.length ? { origin: ALLOWED_ORIGINS } : {}));
+app.use(cors(ALLOWED_ORIGINS.length ? { origin: ALLOWED_ORIGINS, credentials: true } : { credentials: true }));
 // Static files under base path
 app.use(`${BASE_PATH}/static`, express.static(path.join(__dirname, '..', 'public')));
 
@@ -109,16 +259,44 @@ router.get('/api/queue', (req, res) => {
   res.json(queue);
 });
 
-router.post('/api/queue', (req, res) => {
+router.post('/api/queue', optionalAuth, (req, res) => {
   const { sourceType, filePath, preset } = req.body || {};
+  const user = req.user;
+  
   if (!['upload', 'server_folder'].includes(sourceType)) return res.status(400).json({ error: 'invalid sourceType' });
   if (!filePath || !preset) return res.status(400).json({ error: 'filePath and preset required' });
-  if (!['low', 'medium', 'high'].includes(preset)) return res.status(400).json({ error: 'invalid preset' });
-
-  const absolutePath = sourceType === 'upload' ? path.resolve(UPLOAD_DIR, path.basename(filePath)) : path.resolve(SERVER_FOLDER_PATH, filePath);
-  if (!absolutePath.startsWith(sourceType === 'upload' ? UPLOAD_DIR : SERVER_FOLDER_PATH)) {
-    return res.status(400).json({ error: 'invalid file path' });
+  const validPresets = ['low', 'medium', 'high', '15mbps', '20mbps', '25mbps'];
+  if (!validPresets.includes(preset)) return res.status(400).json({ error: 'invalid preset' });
+  
+  // High-quality presets (15mbps, 20mbps, 25mbps) require authentication
+  if (['15mbps', '20mbps', '25mbps'].includes(preset) && !req.user) {
+    return res.status(401).json({ error: 'Authentication required for high-quality presets' });
   }
+
+  let absolutePath;
+  if (sourceType === 'upload') {
+    absolutePath = path.resolve(UPLOAD_DIR, path.basename(filePath));
+    if (!absolutePath.startsWith(UPLOAD_DIR)) {
+      return res.status(400).json({ error: 'invalid file path' });
+    }
+  } else {
+    // Server folder - resolve relative to MAIN_ROOT_PATH
+    const normalized = path.normalize(filePath).replace(/^(\.\.(\/|\\|$))+/g, '').replace(/^[\/\\]+/, '');
+    absolutePath = path.join(MAIN_ROOT_PATH, normalized);
+    if (!absolutePath.startsWith(MAIN_ROOT_PATH)) {
+      return res.status(400).json({ error: 'invalid file path' });
+    }
+    // Check if user has permission to access this file
+    if (!user) {
+      // Non-logged-in users can only access Files folder
+      if (normalized && normalized !== 'Files' && !normalized.startsWith('Files/')) {
+        return res.status(403).json({ error: 'Authentication required to access files outside Files folder' });
+      }
+    } else if (!canAccessFolder(user, absolutePath)) {
+      return res.status(403).json({ error: 'Access denied to this file' });
+    }
+  }
+  
   if (!fs.existsSync(absolutePath)) return res.status(404).json({ error: 'file not found' });
 
   const stat = fs.statSync(absolutePath);
@@ -137,6 +315,7 @@ router.post('/api/queue', (req, res) => {
     startedAt: null,
     completedAt: null,
     error: null,
+    userId: req.userId || null,
   };
   queue.push(task);
   persist();
@@ -231,7 +410,8 @@ router.delete('/api/history/:taskId', (req, res) => {
   res.json(removed);
 });
 
-function listVideosRecursive(rootDir, relativeDir = '') {
+function listVideosRecursive(rootDir, relativeDir = '', maxDepth = Infinity, currentDepth = 0) {
+  if (currentDepth >= maxDepth) return [];
   const results = [];
   const dir = path.join(rootDir, relativeDir);
   let entries = [];
@@ -246,7 +426,7 @@ function listVideosRecursive(rootDir, relativeDir = '') {
     const full = path.join(rootDir, rel);
     try {
       if (entry.isDirectory()) {
-        results.push(...listVideosRecursive(rootDir, rel));
+        results.push(...listVideosRecursive(rootDir, rel, maxDepth, currentDepth + 1));
       } else if (entry.isFile()) {
         const mimeType = mime.lookup(entry.name) || '';
         if (String(mimeType).startsWith('video/')) {
@@ -261,13 +441,376 @@ function listVideosRecursive(rootDir, relativeDir = '') {
   return results;
 }
 
-router.get('/api/server-folder', (req, res) => {
-  // Recursively list video files under SERVER_FOLDER_PATH
+// Authentication endpoints
+router.post('/api/auth/login', (req, res) => {
+  const { username, password } = req.body || {};
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Username and password required' });
+  }
+  
+  const user = users.find(u => u.username === username);
+  if (!user) {
+    return res.status(401).json({ error: 'Invalid credentials' });
+  }
+  
+  const hash = crypto.pbkdf2Sync(password, user.salt, 10000, 64, 'sha512').toString('hex');
+  if (hash !== user.passwordHash) {
+    return res.status(401).json({ error: 'Invalid credentials' });
+  }
+  
+  const sessionId = createSession(user.id);
+  res.json({ 
+    sessionId, 
+    user: { 
+      id: user.id, 
+      username: user.username, 
+      isAdmin: user.isAdmin || false 
+    } 
+  });
+});
+
+router.post('/api/auth/logout', (req, res) => {
+  const sessionId = req.headers['x-session-id'] || req.cookies?.sessionId;
+  if (sessionId) {
+    deleteSession(sessionId);
+  }
+  res.json({ success: true });
+});
+
+router.get('/api/auth/me', optionalAuth, (req, res) => {
+  if (req.user) {
+    res.json({ 
+      user: { 
+        id: req.user.id, 
+        username: req.user.username, 
+        isAdmin: req.user.isAdmin || false,
+        allowedFolders: req.user.allowedFolders || ['Files']
+      } 
+    });
+  } else {
+    res.json({ user: null });
+  }
+});
+
+// User management endpoints (admin only)
+router.get('/api/users', requireAuth, (req, res) => {
+  if (!req.user.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  res.json(users.map(u => ({ 
+    id: u.id, 
+    username: u.username, 
+    createdAt: u.createdAt, 
+    isAdmin: u.isAdmin || false,
+    allowedFolders: u.allowedFolders || ['Files']
+  })));
+});
+
+// Get list of folders under Main directory
+router.get('/api/folders', requireAuth, (req, res) => {
+  if (!req.user.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  
   try {
-    console.log(`[server-folder] Listing videos in: ${SERVER_FOLDER_PATH}`);
-    const files = listVideosRecursive(SERVER_FOLDER_PATH, '');
-    console.log(`[server-folder] Found ${files.length} video file(s)`);
-    res.json(files);
+    if (!fs.existsSync(MAIN_ROOT_PATH)) {
+      return res.status(404).json({ error: 'Main directory not found' });
+    }
+    
+    const entries = fs.readdirSync(MAIN_ROOT_PATH, { withFileTypes: true });
+    const folders = entries
+      .filter(entry => entry.isDirectory())
+      .map(entry => ({
+        name: entry.name,
+        path: entry.name
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    
+    res.json(folders);
+  } catch (e) {
+    console.error('[folders] Error:', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// Update user folder permissions
+router.patch('/api/users/:userId/permissions', requireAuth, (req, res) => {
+  if (!req.user.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  
+  const { userId } = req.params;
+  const { allowedFolders } = req.body || {};
+  
+  if (!Array.isArray(allowedFolders)) {
+    return res.status(400).json({ error: 'allowedFolders must be an array' });
+  }
+  
+  const user = users.find(u => u.id === userId);
+  if (!user) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+  
+  // Admins always have access to all folders
+  if (user.isAdmin) {
+    user.allowedFolders = ['*'];
+  } else {
+    user.allowedFolders = allowedFolders.length > 0 ? allowedFolders : ['Files'];
+  }
+  
+  persist();
+  res.json({ 
+    id: user.id, 
+    username: user.username, 
+    allowedFolders: user.allowedFolders 
+  });
+});
+
+router.post('/api/users', requireAuth, (req, res) => {
+  if (!req.user.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  const { username, password, isAdmin, allowedFolders } = req.body || {};
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Username and password required' });
+  }
+  if (users.some(u => u.username === username)) {
+    return res.status(400).json({ error: 'Username already exists' });
+  }
+  
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
+  const user = {
+    id: uuidv4(),
+    username,
+    passwordHash: hash,
+    salt,
+    createdAt: Date.now(),
+    isAdmin: Boolean(isAdmin),
+    allowedFolders: isAdmin ? ['*'] : (allowedFolders || ['Files']) // Default normal users to Files folder
+  };
+  users.push(user);
+  persist();
+  res.json({ 
+    id: user.id, 
+    username: user.username, 
+    createdAt: user.createdAt, 
+    isAdmin: user.isAdmin,
+    allowedFolders: user.allowedFolders
+  });
+});
+
+router.delete('/api/users/:userId', requireAuth, (req, res) => {
+  if (!req.user.isAdmin) {
+    return res.status(403).json({ error: 'Admin access required' });
+  }
+  const { userId } = req.params;
+  if (userId === req.user.id) {
+    return res.status(400).json({ error: 'Cannot delete your own account' });
+  }
+  const idx = users.findIndex(u => u.id === userId);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+  users.splice(idx, 1);
+  persist();
+  res.json({ success: true });
+});
+
+// Directory browsing endpoint
+router.get('/api/server-folder/browse', optionalAuth, (req, res) => {
+  try {
+    const { dir = '' } = req.query;
+    const user = req.user;
+    
+    // Non-logged-in users can only access Files folder
+    if (!user) {
+      const normalized = dir ? path.normalize(dir).replace(/^(\.\.(\/|\\|$))+/g, '').replace(/^[\/\\]+/, '') : '';
+      if (normalized && normalized !== 'Files' && !normalized.startsWith('Files/')) {
+        return res.status(403).json({ error: 'Authentication required to access folders outside Files' });
+      }
+    }
+    
+    // Determine base path - if dir is empty, start from Main root, otherwise resolve relative to Main
+    let basePath = MAIN_ROOT_PATH;
+    let relativePath = '';
+    
+    if (dir && dir !== '' && dir !== '/') {
+      const normalized = path.normalize(dir).replace(/^(\.\.(\/|\\|$))+/g, '').replace(/^[\/\\]+/, '');
+      relativePath = normalized;
+      basePath = path.join(MAIN_ROOT_PATH, normalized);
+    }
+    
+    // Check if path is within Main directory
+    if (!basePath.startsWith(MAIN_ROOT_PATH)) {
+      return res.status(400).json({ error: 'Invalid path - must be under Main directory' });
+    }
+    
+    // Check if user has permission to access this folder
+    if (!user) {
+      // Non-logged-in users can only access Files folder
+      if (relativePath && relativePath !== 'Files' && !relativePath.startsWith('Files/')) {
+        return res.status(403).json({ error: 'Authentication required to access folders outside Files' });
+      }
+    } else if (!canAccessFolder(user, basePath)) {
+      return res.status(403).json({ error: 'Access denied to this folder' });
+    }
+    
+    if (!fs.existsSync(basePath)) {
+      return res.status(404).json({ error: 'Directory not found' });
+    }
+    
+    const entries = fs.readdirSync(basePath, { withFileTypes: true });
+    const result = {
+      path: relativePath || '/',
+      directories: [],
+      files: []
+    };
+    
+    for (const entry of entries) {
+      const fullPath = path.join(basePath, entry.name);
+      try {
+        const stats = fs.statSync(fullPath);
+        if (entry.isDirectory()) {
+          const dirPath = relativePath ? path.join(relativePath, entry.name) : entry.name;
+          const normalizedDirPath = dirPath.replace(/\\/g, '/');
+          
+          // At root level, show folders based on user permissions
+          if (relativePath === '') {
+            if (!user) {
+              // Non-logged-in users can only see Files folder
+              if (entry.name === 'Files') {
+                result.directories.push({
+                  name: entry.name,
+                  path: normalizedDirPath
+                });
+              }
+            } else {
+              // Root level - show folders user has access to
+              const allowedFolders = user.allowedFolders || ['Files'];
+              if (user.isAdmin || allowedFolders.includes('*')) {
+                // Admin or full access - show all folders
+                result.directories.push({
+                  name: entry.name,
+                  path: normalizedDirPath
+                });
+              } else {
+                // Normal user - only show folders they have permission for
+                if (allowedFolders.includes(entry.name)) {
+                  result.directories.push({
+                    name: entry.name,
+                    path: normalizedDirPath
+                  });
+                }
+              }
+            }
+          } else {
+            // Subdirectory - check if user can access
+            if (!user) {
+              // Non-logged-in users can access Files and subdirectories
+              if (relativePath === 'Files' || relativePath.startsWith('Files/')) {
+                result.directories.push({
+                  name: entry.name,
+                  path: normalizedDirPath
+                });
+              }
+            } else if (canAccessFolder(user, fullPath)) {
+              result.directories.push({
+                name: entry.name,
+                path: normalizedDirPath
+              });
+            }
+          }
+        } else if (entry.isFile()) {
+          // Show all video files - no filtering needed as permission check is at folder level
+          const mimeType = mime.lookup(entry.name) || '';
+          if (String(mimeType).startsWith('video/')) {
+            const filePath = relativePath ? path.join(relativePath, entry.name) : entry.name;
+            result.files.push({
+              name: entry.name,
+              path: filePath.replace(/\\/g, '/'),
+              size: stats.size,
+              modified: stats.mtimeMs
+            });
+          }
+        }
+      } catch (e) {
+        console.warn(`[browse] Error reading ${entry.name}:`, e.message);
+      }
+    }
+    
+    // Sort directories and files
+    result.directories.sort((a, b) => a.name.localeCompare(b.name));
+    result.files.sort((a, b) => a.name.localeCompare(b.name));
+    
+    res.json(result);
+  } catch (e) {
+    console.error('[browse] Error:', e.message);
+    res.status(500).json({ error: e.message });
+  }
+});
+
+router.get('/api/server-folder', optionalAuth, (req, res) => {
+  // Recursively list video files - filtered by user permissions
+  try {
+    const user = req.user;
+    
+    // Non-logged-in users can only access Files folder
+    const isGuest = !user;
+    
+    console.log(`[server-folder] Listing videos for user: ${isGuest ? 'guest' : user.username}`);
+    
+    // Get all accessible folders for this user
+    const accessibleFolders = [];
+    
+    if (isGuest) {
+      // Guests can only access Files folder
+      const filesPath = path.join(MAIN_ROOT_PATH, 'Files');
+      if (fs.existsSync(filesPath)) {
+        accessibleFolders.push(filesPath);
+      }
+    } else {
+      const allowedFolders = user.allowedFolders || ['Files'];
+      
+      if (user.isAdmin || allowedFolders.includes('*')) {
+        // Admin or full access - list all folders under Main
+        if (fs.existsSync(MAIN_ROOT_PATH)) {
+          const entries = fs.readdirSync(MAIN_ROOT_PATH, { withFileTypes: true });
+          for (const entry of entries) {
+            if (entry.isDirectory()) {
+              accessibleFolders.push(path.join(MAIN_ROOT_PATH, entry.name));
+            }
+          }
+        }
+      } else {
+        // Normal users - only access allowed folders
+        for (const folder of allowedFolders) {
+          const folderPath = path.join(MAIN_ROOT_PATH, folder);
+          if (fs.existsSync(folderPath)) {
+            accessibleFolders.push(folderPath);
+          }
+        }
+      }
+    }
+    
+    // Collect files from all accessible folders
+    const allFiles = [];
+    for (const folderPath of accessibleFolders) {
+      const files = listVideosRecursive(folderPath, '', Infinity);
+      // Adjust paths to be relative to MAIN_ROOT_PATH
+      const relativeFolder = path.relative(MAIN_ROOT_PATH, folderPath).replace(/\\/g, '/');
+      for (const file of files) {
+        const fullPath = path.join(folderPath, file.path);
+        const relativePath = path.relative(MAIN_ROOT_PATH, fullPath).replace(/\\/g, '/');
+        allFiles.push({
+          ...file,
+          path: relativePath
+        });
+      }
+    }
+    
+    console.log(`[server-folder] Found ${allFiles.length} video file(s) for user ${isGuest ? 'guest' : user.username}`);
+    res.json(allFiles);
   } catch (e) {
     console.error('[server-folder] Error:', e.message, e.stack);
     res.status(500).json({ error: e.message });
@@ -276,9 +819,9 @@ router.get('/api/server-folder', (req, res) => {
 
 function resolveServerFolderPath(relativePath) {
   if (!relativePath || typeof relativePath !== 'string') throw new Error('file path required');
-  const normalized = path.normalize(relativePath).replace(/^(\.\.(\/|\\|$))+/g, '');
-  const absolutePath = path.join(SERVER_FOLDER_PATH, normalized);
-  if (!absolutePath.startsWith(SERVER_FOLDER_PATH)) {
+  const normalized = path.normalize(relativePath).replace(/^(\.\.(\/|\\|$))+/g, '').replace(/^[\/\\]+/, '');
+  const absolutePath = path.join(MAIN_ROOT_PATH, normalized);
+  if (!absolutePath.startsWith(MAIN_ROOT_PATH)) {
     throw new Error('invalid path');
   }
   return { absolutePath, normalized };
@@ -341,11 +884,35 @@ async function getVideoMetadata(videoPath) {
   });
 }
 
-router.get('/api/server-folder/file-info', async (req, res) => {
+router.get('/api/server-folder/file-info', optionalAuth, async (req, res) => {
   try {
     const { filePath } = req.query;
+    const user = req.user;
+    
+    // Non-logged-in users can only access Files folder
+    if (!user) {
+      const normalized = path.normalize(filePath).replace(/^(\.\.(\/|\\|$))+/g, '').replace(/^[\/\\]+/, '');
+      if (normalized && normalized !== 'Files' && !normalized.startsWith('Files/')) {
+        return res.status(403).json({ error: 'Authentication required to access files outside Files folder' });
+      }
+    }
+    
     if (!filePath) return res.status(400).json({ error: 'filePath required' });
-    const { absolutePath, normalized } = resolveServerFolderPath(filePath);
+    
+    // Resolve path relative to MAIN_ROOT_PATH
+    const normalized = path.normalize(filePath).replace(/^(\.\.(\/|\\|$))+/g, '').replace(/^[\/\\]+/, '');
+    const absolutePath = path.join(MAIN_ROOT_PATH, normalized);
+    
+    // Check if path is within Main directory
+    if (!absolutePath.startsWith(MAIN_ROOT_PATH)) {
+      return res.status(400).json({ error: 'Invalid path' });
+    }
+    
+    // Check if user has permission to access this file
+    if (!canAccessFolder(user, absolutePath)) {
+      return res.status(403).json({ error: 'Access denied to this file' });
+    }
+    
     if (!fs.existsSync(absolutePath)) return res.status(404).json({ error: 'file not found' });
     const stats = fs.statSync(absolutePath);
     const metadata = await getVideoMetadata(absolutePath);
@@ -371,15 +938,25 @@ router.get('/api/server-folder/file-info', async (req, res) => {
 
 // Diagnostics for server folder path (non-breaking addition)
 router.get('/api/server-folder-info', (req, res) => {
-  const info = { path: SERVER_FOLDER_PATH, exists: false, readable: false, fileCount: 0 };
+  const info = { 
+    rootPath: MAIN_ROOT_PATH, 
+    legacyPath: SERVER_FOLDER_PATH,
+    exists: false, 
+    readable: false, 
+    fileCount: 0,
+    folderCount: 0
+  };
   try {
-    const entries = fs.readdirSync(SERVER_FOLDER_PATH);
-    info.exists = true;
-    info.readable = true;
-    info.fileCount = entries.length;
+    if (fs.existsSync(MAIN_ROOT_PATH)) {
+      const entries = fs.readdirSync(MAIN_ROOT_PATH, { withFileTypes: true });
+      info.exists = true;
+      info.readable = true;
+      info.fileCount = entries.filter(e => e.isFile()).length;
+      info.folderCount = entries.filter(e => e.isDirectory()).length;
+    }
   } catch (e) {
     try {
-      info.exists = fs.existsSync(SERVER_FOLDER_PATH);
+      info.exists = fs.existsSync(MAIN_ROOT_PATH);
     } catch {}
   }
   res.json(info);
@@ -414,7 +991,13 @@ router.get('/api/estimate-size', (req, res) => {
   if (!originalSize || !preset) return res.status(400).json({ error: 'originalSize and preset required' });
   const size = parseInt(originalSize, 10);
   if (isNaN(size)) return res.status(400).json({ error: 'invalid size' });
-  if (!['low', 'medium', 'high'].includes(preset)) return res.status(400).json({ error: 'invalid preset' });
+  const validPresets = ['low', 'medium', 'high', '15mbps', '20mbps', '25mbps'];
+  if (!validPresets.includes(preset)) return res.status(400).json({ error: 'invalid preset' });
+  
+  // High-quality presets (15mbps, 20mbps, 25mbps) require authentication
+  if (['15mbps', '20mbps', '25mbps'].includes(preset) && !req.user) {
+    return res.status(401).json({ error: 'Authentication required for high-quality presets' });
+  }
   
   // If we have duration and bitrate, calculate more accurate estimates
   let estimated, estimatedDuration, estimatedTimeSeconds;
@@ -422,7 +1005,14 @@ router.get('/api/estimate-size', (req, res) => {
   if (duration && bitRate) {
     const durationSec = parseFloat(duration);
     const originalBitrate = parseFloat(bitRate);
-    const targetBitrates = { low: 3 * 1024 * 1024, medium: 8 * 1024 * 1024, high: 12 * 1024 * 1024 }; // in bits per second
+    const targetBitrates = { 
+      low: 3 * 1024 * 1024, 
+      medium: 8 * 1024 * 1024, 
+      high: 12 * 1024 * 1024,
+      '15mbps': 15 * 1024 * 1024,
+      '20mbps': 20 * 1024 * 1024,
+      '25mbps': 25 * 1024 * 1024
+    }; // in bits per second
     const targetBitrate = targetBitrates[preset];
     
     // Calculate estimated size based on target bitrate and duration
@@ -442,7 +1032,14 @@ router.get('/api/estimate-size', (req, res) => {
   }
   
   // NVENC encoding time estimates (fraction of video duration)
-  const encodingSpeedMultipliers = { low: 0.15, medium: 0.2, high: 0.25 };
+  const encodingSpeedMultipliers = { 
+    low: 0.15, 
+    medium: 0.2, 
+    high: 0.25,
+    '15mbps': 0.35,  // Slower encoding for better quality
+    '20mbps': 0.4,
+    '25mbps': 0.45
+  };
   estimatedTimeSeconds = estimatedDuration * encodingSpeedMultipliers[preset];
   
   const reduction = ((1 - (estimated / size)) * 100).toFixed(0);
@@ -548,9 +1145,13 @@ function ffmpegPresetArgs(preset, useNvencOverride = null) {
   // useNvencOverride allows forcing CPU encoding even if NVENC is detected
   const useNvenc = useNvencOverride !== null ? useNvencOverride : 
                     (String(process.env.USE_NVENC || 'true').toLowerCase() !== 'false' && nvencAvailable);
+  
+  // High-quality presets use slower encoding for better quality
+  const isHighQualityPreset = ['15mbps', '20mbps', '25mbps'].includes(preset);
+  
   const common = useNvenc ? [
     '-c:v', 'h264_nvenc',
-    '-preset', 'p4',          // balanced quality/speed
+    '-preset', isHighQualityPreset ? 'p1' : 'p4',  // p1 = slowest/best quality, p4 = balanced
     '-rc', 'vbr',             // variable bitrate (using newer API)
     '-tune', 'hq',            // high quality tuning
     '-multipass', 'fullres',  // two-pass encoding for better quality
@@ -562,7 +1163,7 @@ function ffmpegPresetArgs(preset, useNvencOverride = null) {
     '-ac', '2',
   ] : [
     '-c:v', 'libx264',
-    '-preset', 'medium',
+    '-preset', isHighQualityPreset ? 'slow' : 'medium',  // slow = better quality, medium = balanced
     '-profile:v', 'high',
     '-level', '4.1',
     '-pix_fmt', 'yuv420p',
@@ -577,7 +1178,19 @@ function ffmpegPresetArgs(preset, useNvencOverride = null) {
   if (preset === 'medium') {
     return useNvenc ? [...common, '-b:v', '8M', '-maxrate', '12M', '-bufsize', '24M'] : [...common, '-b:v', '8M', '-maxrate', '12M', '-bufsize', '24M'];
   }
-  return useNvenc ? [...common, '-b:v', '12M', '-maxrate', '18M', '-bufsize', '36M'] : [...common, '-b:v', '12M', '-maxrate', '18M', '-bufsize', '36M'];
+  if (preset === 'high') {
+    return useNvenc ? [...common, '-b:v', '12M', '-maxrate', '18M', '-bufsize', '36M'] : [...common, '-b:v', '12M', '-maxrate', '18M', '-bufsize', '36M'];
+  }
+  if (preset === '15mbps') {
+    return useNvenc ? [...common, '-b:v', '15M', '-maxrate', '22.5M', '-bufsize', '45M'] : [...common, '-b:v', '15M', '-maxrate', '22.5M', '-bufsize', '45M'];
+  }
+  if (preset === '20mbps') {
+    return useNvenc ? [...common, '-b:v', '20M', '-maxrate', '30M', '-bufsize', '60M'] : [...common, '-b:v', '20M', '-maxrate', '30M', '-bufsize', '60M'];
+  }
+  if (preset === '25mbps') {
+    return useNvenc ? [...common, '-b:v', '25M', '-maxrate', '37.5M', '-bufsize', '75M'] : [...common, '-b:v', '25M', '-maxrate', '37.5M', '-bufsize', '75M'];
+  }
+  return common;
 }
 
 function parseFfmpegProgress(line) {
@@ -602,19 +1215,27 @@ async function triggerNextcloudRefresh(filePath) {
     return;
   }
 
-  // Extract the relative path from SERVER_FOLDER_PATH for Nextcloud scan
-  // SERVER_FOLDER_PATH maps to /Main/Files in Nextcloud external storage
-  // Nextcloud path format: /username/files/Main/Files/[relative_path]
-  let relativePath = filePath;
-  if (filePath.startsWith(SERVER_FOLDER_PATH)) {
-    relativePath = filePath.slice(SERVER_FOLDER_PATH.length).replace(/^\//, '');
+  // Extract the relative path from MAIN_ROOT_PATH for Nextcloud scan
+  // Files can be saved anywhere under MAIN_ROOT_PATH (e.g., /mnt/storage/Yungu Photos and Media/)
+  // Nextcloud path format: /username/files/Main/[relative_path]
+  let relativePath = '';
+  if (filePath.startsWith(MAIN_ROOT_PATH)) {
+    relativePath = filePath.slice(MAIN_ROOT_PATH.length).replace(/^\//, '').replace(/\\/g, '/');
+  } else {
+    // Fallback: if path doesn't start with MAIN_ROOT_PATH, try SERVER_FOLDER_PATH
+    if (filePath.startsWith(SERVER_FOLDER_PATH)) {
+      relativePath = filePath.slice(SERVER_FOLDER_PATH.length).replace(/^\//, '').replace(/\\/g, '/');
+    } else {
+      console.warn(`[Nextcloud] File path ${filePath} is not under MAIN_ROOT_PATH or SERVER_FOLDER_PATH`);
+      return;
+    }
   }
-
+  
   // Construct Nextcloud path format
   // External storage is mounted at /Main for user "benny"
-  // So path becomes: /benny/files/Main/Files/[filename]
+  // So path becomes: /benny/files/Main/[relative_path]
   const NEXTCLOUD_USER = process.env.NEXTCLOUD_USER || 'benny';
-  const nextcloudPath = `/${NEXTCLOUD_USER}/files/Main/Files/${relativePath}`;
+  const nextcloudPath = `/${NEXTCLOUD_USER}/files/Main/${relativePath}`;
 
   // If NEXTCLOUD_REFRESH_CMD contains "files:scan", append the path
   // Otherwise, assume it's a full command with path already included
@@ -666,24 +1287,38 @@ async function processTask(task) {
   broadcastTaskStatus(task);
   persist();
 
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  const hour = String(now.getHours()).padStart(2, '0');
-  const min = String(now.getMinutes()).padStart(2, '0');
-  const sec = String(now.getSeconds()).padStart(2, '0');
-  const dateStr = `${year}-${month}-${day}_${hour}-${min}-${sec}`;
-  const ext = path.extname(task.originalFilename) || '.mp4';
+  // Map preset to Mbps value for filename suffix
+  const presetToMbps = {
+    'low': '3mps',
+    'medium': '8mps',
+    'high': '12mps',
+    '15mbps': '15mps',
+    '20mbps': '20mps',
+    '25mbps': '25mps'
+  };
+  const mpsSuffix = presetToMbps[task.preset] || task.preset;
   
-  // For server folder files, save in the same directory as the input file
-  // For uploaded files, save to OUTPUT_DIR
+  const ext = path.extname(task.originalFilename) || '.mp4';
+  const originalNameWithoutExt = path.basename(task.originalFilename, ext);
+  
+  // For server folder files, save in the same directory as the input file with original name + mps suffix
+  // For uploaded files, save to OUTPUT_DIR with timestamp
   let outPath;
   if (task.sourceType === 'server_folder') {
     const inputDir = path.dirname(task.filePath);
-    outPath = path.join(inputDir, `${dateStr}_${task.preset}${ext}`);
+    // Use original filename + mps suffix (supports Chinese characters)
+    const outputFilename = `${originalNameWithoutExt}_${mpsSuffix}${ext}`;
+    outPath = path.join(inputDir, outputFilename);
   } else {
-    // Direct upload - save to OUTPUT_DIR
+    // Direct upload - save to OUTPUT_DIR with timestamp
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    const hour = String(now.getHours()).padStart(2, '0');
+    const min = String(now.getMinutes()).padStart(2, '0');
+    const sec = String(now.getSeconds()).padStart(2, '0');
+    const dateStr = `${year}-${month}-${day}_${hour}-${min}-${sec}`;
     outPath = path.join(OUTPUT_DIR, `${dateStr}_${task.preset}${ext}`);
   }
   

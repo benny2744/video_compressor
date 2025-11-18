@@ -9,7 +9,11 @@ A production-ready web-based video compression application with NVIDIA NVENC har
 
 - 🚀 **NVIDIA NVENC Hardware Acceleration** - Lightning-fast GPU-accelerated video encoding (with automatic CPU fallback)
 - 📁 **Dual Input Sources** - Upload files directly (up to 2GB each) or select from server folder
-- 🎬 **Quality Presets** - Choose Low (3 Mbps), Medium (8 Mbps), or High (12 Mbps) quality with dynamic size estimates
+- 🎬 **Quality Presets** - Choose Low (3 Mbps), Medium (8 Mbps), High (12 Mbps), or Premium (15/20/25 Mbps) quality with dynamic size estimates
+- 👥 **User Management** - Admin UI for creating users and managing folder permissions
+- 🔐 **Authentication** - Login/logout with session management
+- 👤 **Guest Access** - Non-logged-in users can access Files folder
+- 📝 **Smart Naming** - Server folder files saved with original name + mps suffix (e.g., `video_8mps.mp4`)
 - 📊 **Real-time Progress** - Live progress updates via WebSocket (survives page close)
 - 🔄 **Queue Management** - Multi-user queue with drag-and-drop reordering, delete queued tasks, cancel processing tasks
 - 📈 **Dynamic Size Estimates** - Accurate compression estimates based on actual file encoding (bitrate, duration, codec)
@@ -38,8 +42,10 @@ A production-ready web-based video compression application with NVIDIA NVENC har
 
 2. **Configure Environment**
    Edit `docker-compose.yml` to set:
-   - `SERVER_FOLDER_PATH` - Path to your video folder
+   - `MAIN_ROOT_PATH` - Root directory path (default: `/mnt/storage/Yungu Photos and Media`)
+   - `SERVER_FOLDER_PATH` - Legacy path (default: `{MAIN_ROOT_PATH}/Files`)
    - `NEXTCLOUD_REFRESH_CMD` - (Optional) Command to refresh Nextcloud index
+   - `DEFAULT_ADMIN_PASSWORD` - (Optional) Default admin password (default: `admin123`)
 
 3. **Start the Application**
    ```bash
@@ -94,11 +100,14 @@ To enable automatic Nextcloud file index refresh after compression:
 
 ### Server Folder
 1. Click "Server Folder" tab
-2. Click "Refresh Folder" to load videos from server directory
-3. Select a video from the enhanced dropdown (shows file size)
-4. View file metadata (codec, resolution, bitrate, duration, frame rate) displayed automatically
-5. Choose quality preset (estimates update dynamically based on file encoding)
-6. Click "Add to Queue"
+2. Browse folders using the file explorer interface (breadcrumb navigation)
+3. **Guest users**: Can access Files folder and subdirectories
+4. **Logged-in users**: Can access folders based on permissions
+5. Select a video file to view metadata (codec, resolution, bitrate, duration, frame rate)
+6. Choose quality preset (estimates update dynamically based on file encoding)
+7. Click "Add to Queue"
+
+**Note**: Compressed files are saved in the same directory as the source file with naming: `original_name_Xmps.ext` (e.g., `video_8mps.mp4`)
 
 ### Queue Management
 - **Reorder**: Drag tasks up/down (queued items only)
@@ -114,11 +123,16 @@ To enable automatic Nextcloud file index refresh after compression:
 
 ## Compression Quality
 
-| Preset | Video Bitrate | Audio Bitrate | Typical Size Reduction | Speed |
-|--------|--------------|---------------|----------------------|-------|
-| **Low** | 3 Mbps | 160 kbps | ~80% (1/5 original) | ~15s per minute of video |
-| **Medium** | 8 Mbps | 160 kbps | ~50% (1/2 original) | ~20s per minute of video |
-| **High** | 12 Mbps | 160 kbps | ~25% reduction | ~25s per minute of video |
+| Preset | Video Bitrate | Audio Bitrate | Typical Size Reduction | Speed | Access |
+|--------|--------------|---------------|----------------------|-------|--------|
+| **Low** | 3 Mbps | 160 kbps | ~80% (1/5 original) | ~15s per minute | All users |
+| **Medium** | 8 Mbps | 160 kbps | ~50% (1/2 original) | ~20s per minute | All users |
+| **High** | 12 Mbps | 160 kbps | ~25% reduction | ~25s per minute | All users |
+| **15 Mbps** | 15 Mbps | 160 kbps | ~20% reduction | ~35s per minute | Logged-in only |
+| **20 Mbps** | 20 Mbps | 160 kbps | ~15% reduction | ~40s per minute | Logged-in only |
+| **25 Mbps** | 25 Mbps | 160 kbps | ~10% reduction | ~45s per minute | Logged-in only |
+
+**Premium Presets** (15/20/25 Mbps) use slower encoding for maximum quality and are only available to logged-in users.
 
 *Size estimates are calculated dynamically based on actual file encoding (bitrate, duration, codec). Compression at medium settings provides excellent quality for sharing while significantly reducing file size.*
 
@@ -239,11 +253,29 @@ See `spec.md` for complete API documentation.
 - **Reduction**: 84% size reduction
 - **Time**: ~40 seconds with NVENC
 
+## User Management & Access Control
+
+### Authentication
+- **Default Admin**: Username `admin`, password `admin123` (change via `DEFAULT_ADMIN_PASSWORD`)
+- **Session Management**: Uses session IDs stored in `localStorage` and server-side sessions
+- **Guest Access**: Non-logged-in users can browse and compress files in the Files folder
+
+### Admin Features
+- **User Management UI**: Create, edit, and delete users
+- **Folder Permissions**: Assign specific folders to users
+- **Admin Panel**: Visible only to admin users
+
+### Access Levels
+- **Guests**: Can access `Files` folder and all subdirectories
+- **Normal Users**: Default access to `Files` folder, can be granted additional folders
+- **Admins**: Full access to all folders under Main directory
+
 ## Security Notes
 
-- **No Authentication**: Designed for trusted/local networks only
+- **Authentication**: Session-based authentication with password hashing (PBKDF2)
+- **Access Control**: Folder-based permissions enforced at API level
 - **Upload Limits**: 2GB per file, rate limited (60 requests per 15 min)
-- **Path Validation**: Server folder access restricted to configured path
+- **Path Validation**: Server folder access restricted to configured path, prevents directory traversal
 - **File Validation**: Validates uploaded files are actual videos
 - **CORS**: Configurable via `ALLOWED_ORIGINS`
 
@@ -282,11 +314,22 @@ For issues, questions, or contributions, please refer to the project repository.
 
 ---
 
-**Version**: 1.1.0  
-**Last Updated**: November 14, 2025  
+**Version**: 1.2.0  
+**Last Updated**: November 18, 2025  
 **Status**: Production Ready ✅
 
-### Recent Updates (v1.1.0)
+### Recent Updates (v1.2.0)
+
+- ✨ **Premium Quality Presets**: Added 15, 20, and 25 Mbps options for logged-in users (slower encoding, higher quality)
+- 👥 **User Management System**: Admin UI for creating users and managing folder permissions
+- 🔐 **Authentication System**: Login/logout with session management
+- 👤 **Guest Access**: Non-logged-in users can access Files folder and subdirectories
+- 📝 **Smart File Naming**: Server folder files saved as `original_name_Xmps.ext` (e.g., `video_8mps.mp4`)
+- 📂 **File Explorer UI**: Replaced dropdown with breadcrumb-based file explorer
+- 🎯 **Root Directory Configuration**: Configurable `MAIN_ROOT_PATH` for flexible directory structure
+- 📖 **Collapsible Instructions**: Instructions section can be collapsed to save space
+
+### Previous Updates (v1.1.0)
 
 - ✨ **Updated Quality Presets**: Low (3 Mbps), Medium (8 Mbps), High (12 Mbps)
 - 📊 **Dynamic Size Estimates**: Estimates now based on actual file encoding metadata
