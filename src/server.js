@@ -226,7 +226,9 @@ const uploadLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60 });
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, UPLOAD_DIR),
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname) || '.mp4';
+    const mimeType = String(file.mimetype || mime.lookup(file.originalname) || '');
+    const defaultExt = mimeType.startsWith('audio/') ? '.mp3' : '.mp4';
+    const ext = path.extname(file.originalname) || defaultExt;
     cb(null, `${Date.now()}-${uuidv4()}${ext}`);
   },
 });
@@ -235,7 +237,8 @@ const upload = multer({
   limits: { fileSize: 2 * 1024 * 1024 * 1024 }, // 2GB
   fileFilter: (req, file, cb) => {
     const mimeType = file.mimetype || mime.lookup(file.originalname) || '';
-    if (String(mimeType).startsWith('video/')) return cb(null, true);
+    const mt = String(mimeType);
+    if (mt.startsWith('video/') || mt.startsWith('audio/')) return cb(null, true);
     cb(null, false);
   },
 });
@@ -265,7 +268,7 @@ router.post('/api/queue', optionalAuth, (req, res) => {
   
   if (!['upload', 'server_folder'].includes(sourceType)) return res.status(400).json({ error: 'invalid sourceType' });
   if (!filePath || !preset) return res.status(400).json({ error: 'filePath and preset required' });
-  const validPresets = ['low', 'medium', 'high', '15mbps', '20mbps', '25mbps'];
+  const validPresets = ['low', 'medium', 'high', '15mbps', '20mbps', '25mbps', 'audio_32kbps', 'audio_64kbps', 'audio_128kbps'];
   if (!validPresets.includes(preset)) return res.status(400).json({ error: 'invalid preset' });
   
   // High-quality presets (15mbps, 20mbps, 25mbps) require authentication
@@ -410,7 +413,7 @@ router.delete('/api/history/:taskId', (req, res) => {
   res.json(removed);
 });
 
-function listVideosRecursive(rootDir, relativeDir = '', maxDepth = Infinity, currentDepth = 0) {
+function listVideosRecursive(rootDir, relativeDir = '', maxDepth = Infinity, currentDepth = 0, includeAudio = false) {
   if (currentDepth >= maxDepth) return [];
   const results = [];
   const dir = path.join(rootDir, relativeDir);
@@ -426,12 +429,15 @@ function listVideosRecursive(rootDir, relativeDir = '', maxDepth = Infinity, cur
     const full = path.join(rootDir, rel);
     try {
       if (entry.isDirectory()) {
-        results.push(...listVideosRecursive(rootDir, rel, maxDepth, currentDepth + 1));
+        results.push(...listVideosRecursive(rootDir, rel, maxDepth, currentDepth + 1, includeAudio));
       } else if (entry.isFile()) {
-        const mimeType = mime.lookup(entry.name) || '';
-        if (String(mimeType).startsWith('video/')) {
+        const mimeType = String(mime.lookup(entry.name) || '');
+        const isMedia = includeAudio
+          ? (mimeType.startsWith('video/') || mimeType.startsWith('audio/'))
+          : mimeType.startsWith('video/');
+        if (isMedia) {
           const s = fs.statSync(full);
-          results.push({ name: entry.name, size: s.size, path: rel });
+          results.push({ name: entry.name, size: s.size, path: rel, isAudio: mimeType.startsWith('audio/') });
         }
       }
     } catch (e) {
@@ -722,15 +728,19 @@ router.get('/api/server-folder/browse', optionalAuth, (req, res) => {
             }
           }
         } else if (entry.isFile()) {
-          // Show all video files - no filtering needed as permission check is at folder level
-          const mimeType = mime.lookup(entry.name) || '';
-          if (String(mimeType).startsWith('video/')) {
+          const mimeType = String(mime.lookup(entry.name) || '');
+          const isAudioMode = req.query.mode === 'audio';
+          const isMedia = isAudioMode
+            ? (mimeType.startsWith('video/') || mimeType.startsWith('audio/'))
+            : mimeType.startsWith('video/');
+          if (isMedia) {
             const filePath = relativePath ? path.join(relativePath, entry.name) : entry.name;
             result.files.push({
               name: entry.name,
               path: filePath.replace(/\\/g, '/'),
               size: stats.size,
-              modified: stats.mtimeMs
+              modified: stats.mtimeMs,
+              isAudio: mimeType.startsWith('audio/'),
             });
           }
         }
@@ -751,14 +761,15 @@ router.get('/api/server-folder/browse', optionalAuth, (req, res) => {
 });
 
 router.get('/api/server-folder', optionalAuth, (req, res) => {
-  // Recursively list video files - filtered by user permissions
+  // Recursively list video (and optionally audio) files - filtered by user permissions
   try {
     const user = req.user;
+    const includeAudio = req.query.mode === 'audio';
     
     // Non-logged-in users can only access Files folder
     const isGuest = !user;
     
-    console.log(`[server-folder] Listing videos for user: ${isGuest ? 'guest' : user.username}`);
+    console.log(`[server-folder] Listing media for user: ${isGuest ? 'guest' : user.username}, includeAudio: ${includeAudio}`);
     
     // Get all accessible folders for this user
     const accessibleFolders = [];
@@ -796,9 +807,7 @@ router.get('/api/server-folder', optionalAuth, (req, res) => {
     // Collect files from all accessible folders
     const allFiles = [];
     for (const folderPath of accessibleFolders) {
-      const files = listVideosRecursive(folderPath, '', Infinity);
-      // Adjust paths to be relative to MAIN_ROOT_PATH
-      const relativeFolder = path.relative(MAIN_ROOT_PATH, folderPath).replace(/\\/g, '/');
+      const files = listVideosRecursive(folderPath, '', Infinity, 0, includeAudio);
       for (const file of files) {
         const fullPath = path.join(folderPath, file.path);
         const relativePath = path.relative(MAIN_ROOT_PATH, fullPath).replace(/\\/g, '/');
@@ -809,7 +818,7 @@ router.get('/api/server-folder', optionalAuth, (req, res) => {
       }
     }
     
-    console.log(`[server-folder] Found ${allFiles.length} video file(s) for user ${isGuest ? 'guest' : user.username}`);
+    console.log(`[server-folder] Found ${allFiles.length} media file(s) for user ${isGuest ? 'guest' : user.username}`);
     res.json(allFiles);
   } catch (e) {
     console.error('[server-folder] Error:', e.message, e.stack);
@@ -991,12 +1000,32 @@ router.get('/api/estimate-size', (req, res) => {
   if (!originalSize || !preset) return res.status(400).json({ error: 'originalSize and preset required' });
   const size = parseInt(originalSize, 10);
   if (isNaN(size)) return res.status(400).json({ error: 'invalid size' });
-  const validPresets = ['low', 'medium', 'high', '15mbps', '20mbps', '25mbps'];
+  const validPresets = ['low', 'medium', 'high', '15mbps', '20mbps', '25mbps', 'audio_32kbps', 'audio_64kbps', 'audio_128kbps'];
   if (!validPresets.includes(preset)) return res.status(400).json({ error: 'invalid preset' });
   
   // High-quality presets (15mbps, 20mbps, 25mbps) require authentication
   if (['15mbps', '20mbps', '25mbps'].includes(preset) && !req.user) {
     return res.status(401).json({ error: 'Authentication required for high-quality presets' });
+  }
+
+  // Audio preset estimation
+  const audioPresetBitrates = { audio_32kbps: 32, audio_64kbps: 64, audio_128kbps: 128 };
+  if (audioPresetBitrates[preset] !== undefined) {
+    const bitrateKbps = audioPresetBitrates[preset];
+    let estimated, estimatedDuration;
+    if (duration) {
+      const durationSec = parseFloat(duration);
+      estimated = Math.round((bitrateKbps * 1000 * durationSec) / 8);
+      estimatedDuration = durationSec;
+    } else {
+      // Assume source ~128kbps average audio when no duration info
+      estimated = Math.round(size * (bitrateKbps / 128));
+      estimatedDuration = (size * 8) / (128 * 1000);
+    }
+    // Audio encoding is very fast (~0.05x realtime for libmp3lame)
+    const estimatedTimeSeconds = Math.max(3, Math.round(estimatedDuration * 0.05));
+    const reduction = ((1 - (estimated / size)) * 100).toFixed(0);
+    return res.json({ estimated, original: size, reduction, estimatedTimeSeconds });
   }
   
   // If we have duration and bitrate, calculate more accurate estimates
@@ -1004,7 +1033,6 @@ router.get('/api/estimate-size', (req, res) => {
   
   if (duration && bitRate) {
     const durationSec = parseFloat(duration);
-    const originalBitrate = parseFloat(bitRate);
     const targetBitrates = { 
       low: 3 * 1024 * 1024, 
       medium: 8 * 1024 * 1024, 
@@ -1016,7 +1044,7 @@ router.get('/api/estimate-size', (req, res) => {
     const targetBitrate = targetBitrates[preset];
     
     // Calculate estimated size based on target bitrate and duration
-    estimated = Math.round((targetBitrate * durationSec) / 8); // Add audio ~160kbps
+    estimated = Math.round((targetBitrate * durationSec) / 8);
     const audioSize = Math.round((160 * 1024 * durationSec) / 8);
     estimated += audioSize;
     
@@ -1036,7 +1064,7 @@ router.get('/api/estimate-size', (req, res) => {
     low: 0.15, 
     medium: 0.2, 
     high: 0.25,
-    '15mbps': 0.35,  // Slower encoding for better quality
+    '15mbps': 0.35,
     '20mbps': 0.4,
     '25mbps': 0.45
   };
@@ -1087,7 +1115,6 @@ router.post('/api/upload', uploadLimiter, upload.array('files', 20), async (req,
       };
     } catch (err) {
       console.warn(`[Upload] Failed to extract metadata for ${f.filename}:`, err.message);
-      // Continue without metadata - estimates will use file size only
     }
     
     files.push(fileInfo);
@@ -1141,6 +1168,18 @@ function maybeStartWorker() {
 }
 
 function ffmpegPresetArgs(preset, useNvencOverride = null) {
+  // Audio-only presets — output MP3 mono, normalized
+  const audioPresetBitrates = { audio_32kbps: '32k', audio_64kbps: '64k', audio_128kbps: '128k' };
+  if (audioPresetBitrates[preset]) {
+    return [
+      '-vn',
+      '-c:a', 'libmp3lame',
+      '-b:a', audioPresetBitrates[preset],
+      '-ac', '1',
+      '-af', 'loudnorm',
+    ];
+  }
+
   // Common params
   // useNvencOverride allows forcing CPU encoding even if NVENC is detected
   const useNvenc = useNvencOverride !== null ? useNvencOverride : 
@@ -1287,27 +1326,31 @@ async function processTask(task) {
   broadcastTaskStatus(task);
   persist();
 
-  // Map preset to Mbps value for filename suffix
-  const presetToMbps = {
+  // Map preset to filename suffix
+  const isAudioPreset = ['audio_32kbps', 'audio_64kbps', 'audio_128kbps'].includes(task.preset);
+  const presetToSuffix = {
     'low': '3mps',
     'medium': '8mps',
     'high': '12mps',
     '15mbps': '15mps',
     '20mbps': '20mps',
-    '25mbps': '25mps'
+    '25mbps': '25mps',
+    'audio_32kbps': '32kbps',
+    'audio_64kbps': '64kbps',
+    'audio_128kbps': '128kbps',
   };
-  const mpsSuffix = presetToMbps[task.preset] || task.preset;
+  const suffix = presetToSuffix[task.preset] || task.preset;
+
+  const srcExt = path.extname(task.originalFilename) || (isAudioPreset ? '.mp3' : '.mp4');
+  const outExt = isAudioPreset ? '.mp3' : srcExt;
+  const originalNameWithoutExt = path.basename(task.originalFilename, srcExt);
   
-  const ext = path.extname(task.originalFilename) || '.mp4';
-  const originalNameWithoutExt = path.basename(task.originalFilename, ext);
-  
-  // For server folder files, save in the same directory as the input file with original name + mps suffix
+  // For server folder files, save in the same directory as the input file with original name + suffix
   // For uploaded files, save to OUTPUT_DIR with timestamp
   let outPath;
   if (task.sourceType === 'server_folder') {
     const inputDir = path.dirname(task.filePath);
-    // Use original filename + mps suffix (supports Chinese characters)
-    const outputFilename = `${originalNameWithoutExt}_${mpsSuffix}${ext}`;
+    const outputFilename = `${originalNameWithoutExt}_${suffix}${outExt}`;
     outPath = path.join(inputDir, outputFilename);
   } else {
     // Direct upload - save to OUTPUT_DIR with timestamp
@@ -1319,7 +1362,7 @@ async function processTask(task) {
     const min = String(now.getMinutes()).padStart(2, '0');
     const sec = String(now.getSeconds()).padStart(2, '0');
     const dateStr = `${year}-${month}-${day}_${hour}-${min}-${sec}`;
-    outPath = path.join(OUTPUT_DIR, `${dateStr}_${task.preset}${ext}`);
+    outPath = path.join(OUTPUT_DIR, `${dateStr}_${task.preset}${outExt}`);
   }
   
   // Store output path for cancellation cleanup

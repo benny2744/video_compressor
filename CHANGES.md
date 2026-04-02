@@ -1,5 +1,61 @@
 # Changes Summary
 
+## Version 1.3.0 - Audio Compression Mode (April 2, 2026)
+
+### Major Features
+
+1. **Audio Compression Mode**
+   - New Video / Audio mode toggle at the top of the Source & Upload card
+   - Audio mode compresses any input (audio or video files) to size-optimized MP3
+   - Output: mono MP3 with loudness normalization (`loudnorm`) via `libmp3lame`
+   - Designed for meeting recordings — minimizes file size while preserving speech clarity
+
+2. **Audio Presets**
+   - **Meeting-Small** — 32 kbps mono (~14 MB/hr)
+   - **Meeting-Standard** — 64 kbps mono (~28 MB/hr, default)
+   - **Meeting-High** — 128 kbps mono (~56 MB/hr)
+   - Estimates shown per preset based on file duration
+
+3. **Broad Input Format Support (Audio Mode)**
+   - Upload accepts: MP3, M4A, WAV, OGG, AAC, FLAC, WMA, OPUS, and all video formats
+   - Server folder browser shows audio files (MP3, M4A, WAV, etc.) alongside video files
+   - Video files in audio mode have their audio track extracted
+
+4. **Output File Naming**
+   - Server folder: `original_name_32kbps.mp3` / `_64kbps.mp3` / `_128kbps.mp3`
+   - Uploaded files: `YYYY-MM-DD_HH-MM-SS_audio_32kbps.mp3`
+
+### API Changes
+
+**Updated Endpoints:**
+- `POST /api/queue` — accepts `audio_32kbps`, `audio_64kbps`, `audio_128kbps` presets
+- `GET /api/estimate-size` — handles audio presets with duration-based size calculation
+- `GET /api/server-folder/browse` — includes audio files when `?mode=audio` query param present
+- `GET /api/server-folder` — includes audio files when `?mode=audio` query param present
+- `POST /api/upload` — now accepts `audio/*` MIME types in addition to `video/*`
+
+### FFmpeg Command (Audio Presets)
+```
+ffmpeg -y -i <input> -vn -c:a libmp3lame -b:a {32k|64k|128k} -ac 1 -af loudnorm output.mp3
+```
+
+### UI Changes
+- Mode toggle (🎬 Video / 🎵 Audio) above source tabs
+- Audio preset section replaces video presets when audio mode is active
+- File explorer shows 🎵 icon for audio files
+- Queue and history entries show 🎵 prefix for audio tasks
+- Audio upload hint lists accepted formats
+
+### Preset Mapping (Audio)
+
+| Preset Name | Bitrate | Channels | Suffix | Output |
+|-------------|---------|----------|--------|--------|
+| audio_32kbps | 32 kbps | Mono | 32kbps | .mp3 |
+| audio_64kbps | 64 kbps | Mono | 64kbps | .mp3 |
+| audio_128kbps | 128 kbps | Mono | 128kbps | .mp3 |
+
+---
+
 ## Version 1.2.0 - User Management & Premium Presets (November 18, 2025)
 
 ### Major Features

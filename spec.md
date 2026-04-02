@@ -23,16 +23,24 @@ A production-ready web-based video compression application that uses local serve
 
 ### 2.2 Compression Capabilities
 - ✅ **Video Compression Engine**: ffmpeg with NVIDIA NVENC hardware acceleration
+- ✅ **Audio Compression Engine**: ffmpeg `libmp3lame` — mono MP3 with loudness normalization
+- ✅ **Compression Mode Toggle**: Switch between Video and Audio mode in the UI
 - ✅ **Input Sources**:
   - Direct file upload (maximum 2GB per file, multiple files supported)
   - Files from designated server folder (`/mnt/storage/Yungu Photos and Media/Files`)
-- ✅ **Compression Presets**:
-  - **Low Quality**: 8 Mbps bitrate (~20% of original size)
-  - **Medium Quality**: 12 Mbps bitrate (~30% of original size)
-  - **High Quality**: 20 Mbps bitrate (~50% of original size)
-- ✅ **Supported Formats**:
-  - Input: All video formats supported by ffmpeg
-  - Output: MP4 (H.264) only
+- ✅ **Video Compression Presets**:
+  - **Low Quality**: 3 Mbps bitrate
+  - **Medium Quality**: 8 Mbps bitrate
+  - **High Quality**: 12 Mbps bitrate
+  - **15/20/25 Mbps** (premium, authenticated users only)
+- ✅ **Audio Compression Presets** (MP3, mono, loudnorm):
+  - **Meeting-Small**: 32 kbps (~14 MB/hr)
+  - **Meeting-Standard**: 64 kbps (~28 MB/hr)
+  - **Meeting-High**: 128 kbps (~56 MB/hr)
+- ✅ **Supported Input Formats**:
+  - Video mode: All video formats supported by ffmpeg
+  - Audio mode: All audio formats (MP3, M4A, WAV, OGG, AAC, FLAC, WMA, OPUS) and video files (audio extracted)
+- ✅ **Output Formats**: MP4 (H.264) for video, MP3 for audio
 - ✅ **File Size Estimation**: Shows estimated output size and compression reduction percentage
 - ✅ **Time Estimation**: Shows estimated compression time for each preset
 
@@ -400,21 +408,33 @@ Compressor/
 
 ## 14. Future Enhancements (Optional)
 
-- Task cancellation (interrupt ffmpeg process)
 - Custom preset settings (advanced users)
 - Video thumbnail preview
 - Email notifications on completion
-- Video metadata display (resolution, duration, codec)
 - Batch selection for server folder
 - Scheduled tasks
-- User authentication (if needed)
 - Multiple quality outputs per task
+- Stereo audio option for audio mode
+- Speaker diarization / transcription integration
 
 ---
 
 **Status**: Production Ready ✅
-**Last Updated**: November 7, 2025
-**Version**: 1.0.1
+**Last Updated**: April 2, 2026
+**Version**: 1.3.0
+
+## 16. Recent Updates (v1.3.0)
+
+### Audio Compression Mode
+- ✅ Added Video / Audio mode toggle to Source & Upload card
+- ✅ Three audio presets: Meeting-Small (32 kbps), Meeting-Standard (64 kbps), Meeting-High (128 kbps)
+- ✅ Output: mono MP3 with `loudnorm` loudness normalization via `libmp3lame`
+- ✅ Upload accepts `audio/*` MIME types (MP3, M4A, WAV, OGG, AAC, FLAC, WMA, OPUS) + all video formats
+- ✅ Server folder browser shows audio files when in audio mode (`?mode=audio`)
+- ✅ Accurate size estimates using `duration × bitrateKbps × 1000 / 8`
+- ✅ Output named `original_32kbps.mp3` (server folder) or `YYYY-MM-DD_audio_32kbps.mp3` (upload)
+- ✅ Queue and history entries show 🎵 prefix for audio tasks
+- ✅ Premium video presets hidden when in audio mode
 
 ## 15. Recent Updates (v1.0.1)
 

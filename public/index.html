@@ -1117,6 +1117,12 @@
           <div class="card-header-icon">📤</div>
           <h3>Source & Upload</h3>
         </div>
+
+        <!-- Mode selector: Video / Audio -->
+        <div style="display:flex; gap: 0.5rem; margin-bottom: 1rem;">
+          <button id="mode-video" class="btn btn-primary" style="flex:1;" title="Compress video files">🎬 Video</button>
+          <button id="mode-audio" class="btn btn-secondary" style="flex:1;" title="Compress audio for meeting recordings">🎵 Audio (MP3)</button>
+        </div>
         
         <div class="tabs">
           <button class="tab active" id="tab-upload">Upload Files</button>
@@ -1127,6 +1133,9 @@
         <div id="upload-pane">
           <div class="mb-2">
             <input id="file-input" type="file" multiple accept="video/*" />
+          </div>
+          <div id="audio-upload-hint" class="hidden mb-2" style="color: var(--text-muted); font-size: 0.8125rem; background: var(--bg-secondary); padding: 0.5rem 0.75rem; border-radius: var(--radius-sm);">
+            🎵 Audio mode: accepts MP3, M4A, WAV, OGG, AAC, FLAC, WMA, OPUS and video files (audio will be extracted)
           </div>
           <div class="mb-2">
             <button class="btn btn-primary" id="btn-upload" style="width: 100%;">
@@ -1207,7 +1216,7 @@
           </div>
           <div id="server-folder-empty" class="empty-state hidden">
             <div class="empty-state-icon">📁</div>
-            <div class="empty-state-text">No video files found</div>
+            <div class="empty-state-text" id="server-folder-empty-text">No video files found</div>
             <div class="empty-state-hint">Upload files via Nextcloud to Main/Files directory first</div>
           </div>
         </div>
@@ -1217,92 +1226,143 @@
         
         <div class="card-header" style="margin-bottom: 1rem; padding-bottom: 0.75rem;">
           <div class="card-header-icon">⚙️</div>
-          <h3>Quality Preset</h3>
+          <h3 id="preset-section-title">Quality Preset</h3>
         </div>
-        
-        <div class="presets">
-          <label class="preset-option">
-            <div class="preset-header">
-              <input type="radio" name="preset" value="low" />
-              <div class="preset-label">
-                <div class="preset-name">Low Quality</div>
-                <div class="preset-bitrate">Best for socials & quick previews</div>
+
+        <!-- Video presets -->
+        <div id="video-presets-section">
+          <div class="presets">
+            <label class="preset-option">
+              <div class="preset-header">
+                <input type="radio" name="preset" value="low" />
+                <div class="preset-label">
+                  <div class="preset-name">Low Quality</div>
+                  <div class="preset-bitrate">Best for socials & quick previews</div>
+                </div>
               </div>
-            </div>
-            <div class="preset-metrics">
-              <span>Target <strong>3 Mbps</strong></span>
-              <span class="preset-estimate" id="estimate-low"></span>
-            </div>
-          </label>
-          <label class="preset-option">
-            <div class="preset-header">
-              <input type="radio" name="preset" value="medium" checked />
-              <div class="preset-label">
-                <div class="preset-name">Medium Quality</div>
-                <div class="preset-bitrate">Balanced for sharing & review</div>
+              <div class="preset-metrics">
+                <span>Target <strong>3 Mbps</strong></span>
+                <span class="preset-estimate" id="estimate-low"></span>
               </div>
-            </div>
-            <div class="preset-metrics">
-              <span>Target <strong>8 Mbps</strong></span>
-              <span class="preset-estimate" id="estimate-medium"></span>
-            </div>
-          </label>
-          <label class="preset-option">
-            <div class="preset-header">
-              <input type="radio" name="preset" value="high" />
-              <div class="preset-label">
-                <div class="preset-name">High Quality</div>
-                <div class="preset-bitrate">Highest fidelity (archival)</div>
+            </label>
+            <label class="preset-option">
+              <div class="preset-header">
+                <input type="radio" name="preset" value="medium" checked />
+                <div class="preset-label">
+                  <div class="preset-name">Medium Quality</div>
+                  <div class="preset-bitrate">Balanced for sharing & review</div>
+                </div>
               </div>
-            </div>
-            <div class="preset-metrics">
-              <span>Target <strong>12 Mbps</strong></span>
-              <span class="preset-estimate" id="estimate-high"></span>
-            </div>
-          </label>
+              <div class="preset-metrics">
+                <span>Target <strong>8 Mbps</strong></span>
+                <span class="preset-estimate" id="estimate-medium"></span>
+              </div>
+            </label>
+            <label class="preset-option">
+              <div class="preset-header">
+                <input type="radio" name="preset" value="high" />
+                <div class="preset-label">
+                  <div class="preset-name">High Quality</div>
+                  <div class="preset-bitrate">Highest fidelity (archival)</div>
+                </div>
+              </div>
+              <div class="preset-metrics">
+                <span>Target <strong>12 Mbps</strong></span>
+                <span class="preset-estimate" id="estimate-high"></span>
+              </div>
+            </label>
+          </div>
+
+          <!-- Premium presets on separate row for logged-in users only -->
+          <div class="presets" id="premium-presets" style="display: none; margin-top: 1rem;">
+            <label class="preset-option" id="preset-15mbps">
+              <div class="preset-header">
+                <input type="radio" name="preset" value="15mbps" />
+                <div class="preset-label">
+                  <div class="preset-name">15 Mbps <span style="color: var(--accent); font-size: 0.875rem;">(Premium)</span></div>
+                  <div class="preset-bitrate">High quality, slower encoding</div>
+                </div>
+              </div>
+              <div class="preset-metrics">
+                <span>Target <strong>15 Mbps</strong></span>
+                <span class="preset-estimate" id="estimate-15mbps"></span>
+              </div>
+            </label>
+            <label class="preset-option" id="preset-20mbps">
+              <div class="preset-header">
+                <input type="radio" name="preset" value="20mbps" />
+                <div class="preset-label">
+                  <div class="preset-name">20 Mbps <span style="color: var(--accent); font-size: 0.875rem;">(Premium)</span></div>
+                  <div class="preset-bitrate">Very high quality, slower encoding</div>
+                </div>
+              </div>
+              <div class="preset-metrics">
+                <span>Target <strong>20 Mbps</strong></span>
+                <span class="preset-estimate" id="estimate-20mbps"></span>
+              </div>
+            </label>
+            <label class="preset-option" id="preset-25mbps">
+              <div class="preset-header">
+                <input type="radio" name="preset" value="25mbps" />
+                <div class="preset-label">
+                  <div class="preset-name">25 Mbps <span style="color: var(--accent); font-size: 0.875rem;">(Premium)</span></div>
+                  <div class="preset-bitrate">Maximum quality, slowest encoding</div>
+                </div>
+              </div>
+              <div class="preset-metrics">
+                <span>Target <strong>25 Mbps</strong></span>
+                <span class="preset-estimate" id="estimate-25mbps"></span>
+              </div>
+            </label>
+          </div>
         </div>
-        
-        <!-- Premium presets on separate row for logged-in users only -->
-        <div class="presets" id="premium-presets" style="display: none; margin-top: 1rem;">
-          <label class="preset-option" id="preset-15mbps">
-            <div class="preset-header">
-              <input type="radio" name="preset" value="15mbps" />
-              <div class="preset-label">
-                <div class="preset-name">15 Mbps <span style="color: var(--accent); font-size: 0.875rem;">(Premium)</span></div>
-                <div class="preset-bitrate">High quality, slower encoding</div>
+
+        <!-- Audio presets (shown only in Audio mode) -->
+        <div id="audio-presets-section" class="hidden">
+          <div style="color: var(--text-muted); font-size: 0.8125rem; margin-bottom: 0.75rem; padding: 0.5rem 0.75rem; background: var(--bg-secondary); border-radius: var(--radius-sm);">
+            🎤 Outputs mono MP3 with loudness normalization — optimized for speech &amp; meeting recordings
+          </div>
+          <div class="presets">
+            <label class="preset-option">
+              <div class="preset-header">
+                <input type="radio" name="preset" value="audio_32kbps" />
+                <div class="preset-label">
+                  <div class="preset-name">Meeting-Small</div>
+                  <div class="preset-bitrate">32 kbps mono — smallest file, speech-only</div>
+                </div>
               </div>
-            </div>
-            <div class="preset-metrics">
-              <span>Target <strong>15 Mbps</strong></span>
-              <span class="preset-estimate" id="estimate-15mbps"></span>
-            </div>
-          </label>
-          <label class="preset-option" id="preset-20mbps">
-            <div class="preset-header">
-              <input type="radio" name="preset" value="20mbps" />
-              <div class="preset-label">
-                <div class="preset-name">20 Mbps <span style="color: var(--accent); font-size: 0.875rem;">(Premium)</span></div>
-                <div class="preset-bitrate">Very high quality, slower encoding</div>
+              <div class="preset-metrics">
+                <span>~<strong>14 MB/hr</strong></span>
+                <span class="preset-estimate" id="estimate-audio_32kbps"></span>
               </div>
-            </div>
-            <div class="preset-metrics">
-              <span>Target <strong>20 Mbps</strong></span>
-              <span class="preset-estimate" id="estimate-20mbps"></span>
-            </div>
-          </label>
-          <label class="preset-option" id="preset-25mbps">
-            <div class="preset-header">
-              <input type="radio" name="preset" value="25mbps" />
-              <div class="preset-label">
-                <div class="preset-name">25 Mbps <span style="color: var(--accent); font-size: 0.875rem;">(Premium)</span></div>
-                <div class="preset-bitrate">Maximum quality, slowest encoding</div>
+            </label>
+            <label class="preset-option">
+              <div class="preset-header">
+                <input type="radio" name="preset" value="audio_64kbps" checked />
+                <div class="preset-label">
+                  <div class="preset-name">Meeting-Standard</div>
+                  <div class="preset-bitrate">64 kbps mono — good balance for meetings</div>
+                </div>
               </div>
-            </div>
-            <div class="preset-metrics">
-              <span>Target <strong>25 Mbps</strong></span>
-              <span class="preset-estimate" id="estimate-25mbps"></span>
-            </div>
-          </label>
+              <div class="preset-metrics">
+                <span>~<strong>28 MB/hr</strong></span>
+                <span class="preset-estimate" id="estimate-audio_64kbps"></span>
+              </div>
+            </label>
+            <label class="preset-option">
+              <div class="preset-header">
+                <input type="radio" name="preset" value="audio_128kbps" />
+                <div class="preset-label">
+                  <div class="preset-name">Meeting-High</div>
+                  <div class="preset-bitrate">128 kbps mono — clearest audio quality</div>
+                </div>
+              </div>
+              <div class="preset-metrics">
+                <span>~<strong>56 MB/hr</strong></span>
+                <span class="preset-estimate" id="estimate-audio_128kbps"></span>
+              </div>
+            </label>
+          </div>
         </div>
 
         <button class="btn btn-primary" id="btn-add-queue" style="width: 100%; margin-top: 1rem;">
@@ -1467,7 +1527,13 @@
           '15mbps': { bitrate: 15_000_000, speedMultiplier: 0.35 },
           '20mbps': { bitrate: 20_000_000, speedMultiplier: 0.4 },
           '25mbps': { bitrate: 25_000_000, speedMultiplier: 0.45 },
+          audio_32kbps: { bitrate: 32_000, speedMultiplier: 0.05, isAudio: true },
+          audio_64kbps: { bitrate: 64_000, speedMultiplier: 0.05, isAudio: true },
+          audio_128kbps: { bitrate: 128_000, speedMultiplier: 0.05, isAudio: true },
         };
+        
+        // Current compression mode: 'video' | 'audio'
+        let compressionMode = 'video';
 
       async function loadServerFolderInfo() {
         try {
@@ -1617,6 +1683,73 @@
         }
       }
 
+      // Mode switching (Video / Audio)
+      function switchMode(mode) {
+        compressionMode = mode;
+        const videoBtn = document.getElementById('mode-video');
+        const audioBtn = document.getElementById('mode-audio');
+        const videoSection = document.getElementById('video-presets-section');
+        const audioSection = document.getElementById('audio-presets-section');
+        const fileInput = document.getElementById('file-input');
+        const audioHint = document.getElementById('audio-upload-hint');
+        const emptyText = document.getElementById('server-folder-empty-text');
+        const presetTitle = document.getElementById('preset-section-title');
+
+        if (mode === 'audio') {
+          audioBtn.classList.remove('btn-secondary');
+          audioBtn.classList.add('btn-primary');
+          videoBtn.classList.remove('btn-primary');
+          videoBtn.classList.add('btn-secondary');
+          videoSection.classList.add('hidden');
+          audioSection.classList.remove('hidden');
+          fileInput.accept = 'audio/*,video/*';
+          audioHint.classList.remove('hidden');
+          presetTitle.textContent = 'Audio Preset';
+          if (emptyText) emptyText.textContent = 'No media files found';
+          // Select Meeting-Standard by default if no audio preset checked
+          const checkedAudio = document.querySelector('#audio-presets-section input[name="preset"]:checked');
+          if (!checkedAudio) {
+            const def = document.querySelector('input[name="preset"][value="audio_64kbps"]');
+            if (def) def.checked = true;
+          }
+        } else {
+          videoBtn.classList.remove('btn-secondary');
+          videoBtn.classList.add('btn-primary');
+          audioBtn.classList.remove('btn-primary');
+          audioBtn.classList.add('btn-secondary');
+          videoSection.classList.remove('hidden');
+          audioSection.classList.add('hidden');
+          fileInput.accept = 'video/*';
+          audioHint.classList.add('hidden');
+          presetTitle.textContent = 'Quality Preset';
+          if (emptyText) emptyText.textContent = 'No video files found';
+          // Restore medium as default if no video preset checked
+          const checkedVideo = document.querySelector('#video-presets-section input[name="preset"]:checked');
+          if (!checkedVideo) {
+            const def = document.querySelector('input[name="preset"][value="medium"]');
+            if (def) def.checked = true;
+          }
+        }
+
+        // Re-browse server folder with updated mode so audio/video files appear
+        if (currentSource === 'server_folder') {
+          browseDirectory(currentExplorerPath || '');
+        }
+
+        // Update premium preset visibility
+        const premiumPresetsContainer = document.getElementById('premium-presets');
+        if (premiumPresetsContainer) {
+          premiumPresetsContainer.style.display = (currentUser && mode !== 'audio') ? 'flex' : 'none';
+        }
+
+        // Clear estimates and re-calculate if files are selected
+        const totalSize = lastUploaded.reduce((sum, f) => sum + (f.size || 0), 0);
+        if (totalSize > 0) updateEstimates(totalSize, null);
+      }
+
+      document.getElementById('mode-video').onclick = () => switchMode('video');
+      document.getElementById('mode-audio').onclick = () => switchMode('audio');
+
       // Tab switching
       document.getElementById('tab-upload').onclick = () => {
         currentSource = 'upload';
@@ -1678,10 +1811,10 @@
         const usernameDisplay = document.getElementById('username-display');
         const adminPanel = document.getElementById('admin-panel');
         
-        // Show/hide premium presets container based on login status
+        // Show/hide premium presets container based on login status (only relevant in video mode)
         const premiumPresetsContainer = document.getElementById('premium-presets');
         if (premiumPresetsContainer) {
-          premiumPresetsContainer.style.display = currentUser ? 'flex' : 'none';
+          premiumPresetsContainer.style.display = (currentUser && compressionMode !== 'audio') ? 'flex' : 'none';
         }
         
         if (currentUser) {
@@ -1702,13 +1835,15 @@
           userInfo.style.display = 'none';
           adminPanel.style.display = 'none';
           
-          // Uncheck premium presets if logged out
-          const premiumRadios = document.querySelectorAll('#premium-presets input[type="radio"]');
-          premiumRadios.forEach(radio => {
-            if (radio.checked) {
-              document.querySelector('input[name="preset"][value="medium"]').checked = true;
-            }
-          });
+          // Uncheck premium presets if logged out (video mode only)
+          if (compressionMode !== 'audio') {
+            const premiumRadios = document.querySelectorAll('#premium-presets input[type="radio"]');
+            premiumRadios.forEach(radio => {
+              if (radio.checked) {
+                document.querySelector('input[name="preset"][value="medium"]').checked = true;
+              }
+            });
+          }
         }
       }
       
@@ -2016,7 +2151,10 @@
         contentEl.innerHTML = '<div class="explorer-empty">Loading...</div>';
         
         try {
-          const url = `${window.__BASE_PATH__}/api/server-folder/browse${dirPath ? '?dir=' + encodeURIComponent(dirPath) : ''}`;
+          const modeParam = compressionMode === 'audio' ? 'mode=audio' : '';
+          const dirParam = dirPath ? 'dir=' + encodeURIComponent(dirPath) : '';
+          const queryStr = [dirParam, modeParam].filter(Boolean).join('&');
+          const url = `${window.__BASE_PATH__}/api/server-folder/browse${queryStr ? '?' + queryStr : ''}`;
           const res = await fetch(url, {
             headers: getAuthHeaders()
           });
@@ -2104,8 +2242,9 @@
             if (selectedFilePath === file.path) {
               item.classList.add('selected');
             }
+            const fileIcon = file.isAudio ? '🎵' : '🎬';
             item.innerHTML = `
-              <div class="explorer-item-icon">🎬</div>
+              <div class="explorer-item-icon">${fileIcon}</div>
               <div class="explorer-item-name">${file.name}</div>
               <div class="explorer-item-size">${formatBytes(file.size)}</div>
             `;
@@ -2137,7 +2276,14 @@
 
       async function updateEstimates(fileSize, metadata = null) {
         const presetKeys = Object.keys(PRESET_CONFIG);
-        const visiblePresets = currentUser ? presetKeys : presetKeys.filter(p => !['15mbps', '20mbps', '25mbps'].includes(p));
+        const audioPresets = ['audio_32kbps', 'audio_64kbps', 'audio_128kbps'];
+        const premiumPresets = ['15mbps', '20mbps', '25mbps'];
+        let visiblePresets;
+        if (compressionMode === 'audio') {
+          visiblePresets = audioPresets;
+        } else {
+          visiblePresets = currentUser ? presetKeys.filter(p => !audioPresets.includes(p)) : presetKeys.filter(p => !audioPresets.includes(p) && !premiumPresets.includes(p));
+        }
         
         if (metadata && metadata.durationSeconds) {
           const duration = metadata.durationSeconds;
@@ -2154,10 +2300,12 @@
               const direction = reductionPercent >= 0 ? 'smaller' : 'larger';
               text += ` (${Math.abs(reductionPercent)}% ${direction})`;
             }
-            if (originalBitrate) {
+            if (config.isAudio) {
+              text += ` • ${(targetBitrate / 1000).toFixed(0)} kbps mono`;
+            } else if (originalBitrate) {
               text += ` • ${formatBitrate(originalBitrate)} → ${formatBitrate(targetBitrate)}`;
             }
-            const encodeSeconds = Math.max(5, Math.round(duration * config.speedMultiplier));
+            const encodeSeconds = Math.max(3, Math.round(duration * config.speedMultiplier));
             text += ` • ${formatTimeEstimate(encodeSeconds)} encode`;
             const el = document.getElementById(`estimate-${preset}`);
             if (el) el.textContent = text;
@@ -2436,7 +2584,8 @@
           
           const nameSpan = document.createElement('span');
           nameSpan.className = 'queue-item-name';
-          nameSpan.textContent = t.originalFilename || 'Unknown';
+          const isAudioTask = t.preset && t.preset.startsWith('audio_');
+          nameSpan.textContent = (isAudioTask ? '🎵 ' : '') + (t.originalFilename || 'Unknown');
           
           const statusBadge = document.createElement('span');
           statusBadge.className = `status-badge ${t.status}`;
@@ -2565,7 +2714,8 @@
           
           const nameSpan = document.createElement('span');
           nameSpan.className = 'queue-item-name';
-          nameSpan.textContent = t.originalFilename || 'Unknown';
+          const isAudioTaskH = t.preset && t.preset.startsWith('audio_');
+          nameSpan.textContent = (isAudioTaskH ? '🎵 ' : '') + (t.originalFilename || 'Unknown');
           
           const statusBadge = document.createElement('span');
           statusBadge.className = `status-badge ${t.status}`;
