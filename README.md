@@ -53,8 +53,9 @@ A production-ready web-based video compression application with NVIDIA NVENC har
    ```
 
 4. **Access the UI**
-   - Direct: `http://localhost:3021/compressor`
-   - Or configure Nginx reverse proxy (see `nginx.compressor.conf`)
+   - Production (this host): `https://hsapp.yungu.org/compressor/`
+   - Loopback probe: `http://127.0.0.1:4070/compressor`
+   - Nextcloud upload links in the UI are same-origin HTTPS (`/nextcloud/`)
 
 ## Configuration
 
