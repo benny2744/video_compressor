@@ -238,7 +238,7 @@ const upload = multer({
   fileFilter: (req, file, cb) => {
     const mimeType = file.mimetype || mime.lookup(file.originalname) || '';
     const mt = String(mimeType);
-    if (mt.startsWith('video/') || mt.startsWith('audio/')) return cb(null, true);
+    if (mt.startsWith('video/') || mt.startsWith('audio/') || mt === 'application/mxf') return cb(null, true);
     cb(null, false);
   },
 });
@@ -433,8 +433,8 @@ function listVideosRecursive(rootDir, relativeDir = '', maxDepth = Infinity, cur
       } else if (entry.isFile()) {
         const mimeType = String(mime.lookup(entry.name) || '');
         const isMedia = includeAudio
-          ? (mimeType.startsWith('video/') || mimeType.startsWith('audio/'))
-          : mimeType.startsWith('video/');
+          ? (mimeType.startsWith('video/') || mimeType.startsWith('audio/') || mimeType === 'application/mxf')
+          : (mimeType.startsWith('video/') || mimeType === 'application/mxf');
         if (isMedia) {
           const s = fs.statSync(full);
           results.push({ name: entry.name, size: s.size, path: rel, isAudio: mimeType.startsWith('audio/') });
@@ -731,8 +731,8 @@ router.get('/api/server-folder/browse', optionalAuth, (req, res) => {
           const mimeType = String(mime.lookup(entry.name) || '');
           const isAudioMode = req.query.mode === 'audio';
           const isMedia = isAudioMode
-            ? (mimeType.startsWith('video/') || mimeType.startsWith('audio/'))
-            : mimeType.startsWith('video/');
+            ? (mimeType.startsWith('video/') || mimeType.startsWith('audio/') || mimeType === 'application/mxf')
+            : (mimeType.startsWith('video/') || mimeType === 'application/mxf');
           if (isMedia) {
             const filePath = relativePath ? path.join(relativePath, entry.name) : entry.name;
             result.files.push({

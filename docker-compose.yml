@@ -6,13 +6,6 @@ services:
     container_name: video-compressor
     restart: unless-stopped
     runtime: nvidia
-    devices:
-      - /dev/nvidia0:/dev/nvidia0
-      - /dev/nvidiactl:/dev/nvidiactl
-      - /dev/nvidia-uvm:/dev/nvidia-uvm
-      - /dev/nvidia-uvm-tools:/dev/nvidia-uvm-tools
-      - /dev/nvidia-modeset:/dev/nvidia-modeset
-      - /dev/nvidia-caps:/dev/nvidia-caps
     environment:
       - NVIDIA_VISIBLE_DEVICES=all
       - NVIDIA_DRIVER_CAPABILITIES=all
@@ -33,7 +26,8 @@ services:
       # - "docker exec nextcloud php occ files:scan"  # Uncomment and adjust as needed
       - NEXTCLOUD_REFRESH_CMD=docker exec nextcloud php occ files:scan
     ports:
-      - "3021:3010"  # host:container
+      # Port block: 4070-4079 (compressor)
+      - "127.0.0.1:4070:3010"  # host:container
     volumes:
       - ./uploads:/app/uploads
       - ./outputs:/app/outputs
